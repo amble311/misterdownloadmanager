@@ -1,0 +1,158 @@
+[workspace]
+resolver = "3"
+# A terminal-only download tool: `crates/mdm` is the `mdm` binary, built on the engine in
+# `crates/engine` (and the local HTTP lab server its tests use). A plain `cargo build` builds
+# `mdm` and nothing else.
+members = ["crates/mdm", "crates/engine", "crates/labserver"]
+# A plain `cargo build` builds the terminal tool only (tests pull in the lab server).
+default-members = ["crates/mdm"]
+exclude = ["fuzz", "third_party"]
+
+[workspace.package]
+version = "0.6.1"
+edition = "2024"
+rust-version = "1.98"
+license = "GPL-3.0-or-later"
+authors = ["Ahmed Nefzaoui"]
+publish = false
+
+[workspace.dependencies]
+mdm-engine = { path = "crates/engine", default-features = false }
+mdm-labserver = { path = "crates/labserver" }
+
+# The atomic file writing crate from storytold/craft-libs, vendored at the pinned commit
+# (third_party/craft-atomic/Cargo.toml says which; its LICENSE-MIT and LICENSE-APACHE apply).
+craft-atomic = { path = "third_party/craft-atomic" }
+
+dirs = "7.0.0"
+# Gzipped IP blocklists, read to convert them for librqbit (crates/torrent blocklist.rs).
+flate2 = "1.1.10"
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinHttp",
+    "Win32_Networking_WinSock",
+    "Win32_Security_Credentials",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Pipes",
+    "Win32_System_Power",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+base64 = "0.23.1"
+chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+
+anyhow = "1.0.104"
+axum = "0.8.9"
+bytes = "1.12.1"
+clap = { version = "4.6.7", features = ["derive"] }
+futures = "0.3.34"
+hex = "0.4.3"
+http-range-header = "1.1.0"
+httpdate = "1.0.3"
+# Checksum verification (crates/engine/src/verify.rs).
+md-5 = "0.11.0"
+sha1 = "0.11.0"
+crc32fast = "1.5.3"
+# Free space and file system per volume (disk preflight); only the disk part.
+sysinfo = { version = "0.40.0", default-features = false, features = ["disk"] }
+proptest = "1.12.0"
+# HTTP/1.1 only: each engine worker must be one real TCP connection (notes/ENGINE.md §4).
+# The browser-like connection (#668, crates/engine/src/browserlike.rs): optional in the engine.
+wreq = { version = "=0.16.5", default-features = false, features = ["webpki-roots", "tokio-rt", "socks", "stream", "gzip", "brotli", "zstd", "deflate"] }
+wreq-util = { version = "=0.2.1", default-features = false, features = ["emulation", "emulation-compression"] }
+rustls-native-certs = "0.8.5"
+webpki-root-certs = "1.0.11"
+webpki-roots = "1.0.12"
+# cookies: a download's own cookie jar (crates/engine/src/cookies.rs, #1540).
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "stream", "system-proxy", "socks", "cookies"] }
+cookie_store = { version = "0.22.1", default-features = false }
+# FTP and FTPS (crates/engine/src/ftp.rs).
+suppaftp = { version = "12.2.1", default-features = false, features = ["tokio-rustls-aws-lc-rs", "deprecated"] }
+tokio-socks = "0.5.3"
+rustls = { version = "0.23.46", default-features = false, features = ["aws-lc-rs", "std", "tls12", "logging"] }
+rustls-platform-verifier = "0.7.1"
+# Custom DNS (#36).
+hickory-resolver = { version = "0.26.3", default-features = false, features = ["tokio", "tls-aws-lc-rs", "https-aws-lc-rs", "rustls-platform-verifier"] }
+# Network adapter binding (#35): sockets held to a device (Linux) or an interface index (macOS).
+socket2 = { version = "0.6.5", features = ["all"] }
+network-interface = "2.0.5"
+hyper-util = { version = "0.1.21", default-features = false, features = ["client-proxy-system"] }
+aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws-lc-rs", "tls12", "logging"] }
+# The lab FTP server's test certificates.
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs", "pem"] }
+time = { version = "0.3", default-features = false, features = ["std"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+serde_urlencoded = "0.7.1"
+sha2 = "0.11.1"
+tempfile = "3.27.0"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["full"] }
+tokio-util = "0.7.20"
+percent-encoding = "2.3.2"
+url = { version = "2.5.8", features = ["serde"] }
+
+[workspace.lints.rust]
+# Denied everywhere.
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+debug = "line-tables-only"
+opt-level = "s"
+
+# Hashing is unusably slow unoptimised; build the checksum crates optimised in dev too.
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.sha1]
+opt-level = 3
+[profile.dev.package.md-5]
+opt-level = 3
+[profile.dev.package.crc32fast]
+opt-level = 3
+[profile.dev.package.regex]
+opt-level = 3
+[profile.dev.package.regex-automata]
+opt-level = 3
+[profile.dev.package.regex-syntax]
+opt-level = 3
+[profile.dev.package.aho-corasick]
+opt-level = 3
+[profile.dev.package.memchr]
+opt-level = 3
+[profile.dev.package.idna]
+opt-level = 3
+
+# Dependencies' debug info: file:line only; MDM's own crates keep full debug info.
+[profile.dev.package."*"]
+debug = "line-tables-only"

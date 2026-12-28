@@ -1,0 +1,30 @@
+{
+  "name": "mdm-terminal",
+  "version": "0.6.1",
+  "description": "Mister Download Manager — a terminal-only, command-driven download tool (segmented, resumable downloads with a persistent list)",
+  "license": "GPL-3.0-or-later",
+  "author": "Ahmed Nefzaoui",
+  "bin": {
+    "mdm": "bin/mdm.js"
+  },
+  "files": [
+    "bin/",
+    "scripts/install.js",
+    "crates/",
+    "third_party/",
+    "Cargo.toml",
+    "Cargo.lock",
+    "rust-toolchain.toml",
+    "clippy.toml",
+    ".cargo/",
+    "README.md",
+    "LICENSE",
+    "ATTRIBUTION.md"
+  ],
+  "scripts": {
+    "build": "node scripts/install.js"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}

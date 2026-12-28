@@ -1,0 +1,4 @@
+[env]
+# The TLS library (AWS-LC, through rustls) seeds its random numbers from the system's own
+# generator alone, not also from CPU timing jitter (upstream aws/aws-lc-rs#1072).
+AWS_LC_SYS_NO_JITTER_ENTROPY = "1"
