@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Google Drive links (#34) against the lab's fake Drive (`mdm_labserver::drive`): Google's host ! names resolve to the lab server, which answers as Drive does,…
+- 用实验室假 Drive 服务测试 Google Drive 链接下载
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 靠 Options.hosts 把 Google 主机指向 127.0.0.1 的实验室端口
+- 故障场景由 Faults::parse 字符串驱动，需与服务器行为一致
+- 登录态用固定 SID/HSID cookie 模拟
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

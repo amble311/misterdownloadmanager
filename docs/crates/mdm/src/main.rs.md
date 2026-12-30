@@ -5,11 +5,14 @@
 
 ## 职责
 
-- 终端版 mdm 命令行入口，解析子命令并驱动下载与列表管理
+- 实现 mdm 终端下载器的命令行入口与子命令调度
 
 ## 关键符号
 
-- （未提取到导出 / 定义符号）
+- `main()`：CLI 解析失败写入 `cli.rejected` 事件 + 报告；成功解析后写 `command.start`，`run` 成功写 `command.finish`，失败写 `command.failed` 事件与 `ErrorEntry::command` 报告并携带 argv/json/data_dir 上下文
+- `cmd_errors`：读取/清空错误报告；`--clear` 同时清理 `diag.jsonl`；人类输出显示 `count`（`xN`）
+- `cmd_info`：输出 `errors_dir`（`errors/` 目录）与 `diag_log`（`diag.jsonl`）
+- `cmd_pause` / `cmd_config` / `delete_files`：写入 `pause.requested`、`config.saved`、`pause.timeout`、`file.delete-failed` 事件
 
 ## 相关测试
 
@@ -17,13 +20,14 @@
 
 ## 修改时注意
 
-- 数据目录取 MDM_DATA_DIR，否则系统数据目录
-- json 为全局开关，按行输出 JSON 对象
-- 子命令选项一次解析，get 的选项优先于其他子命令
+- 子命令集合（get/list/status/pause/resume/remove/clean/config/errors/info）需与 store 的持久化记录保持一致
+- 存在全局 JSON 输出开关，输出为每行一个对象，改动时勿破坏行分隔格式
+- 错误收集通过 `errors::record_ignored` 与 `diag::record_ignored` 完成，不得改变命令输出或退出码；`mdm errors --clear` 之后 `main` 的 `command.finish` 会重新创建 `diag.jsonl`
+- 代理默认跟随系统设置，可被 config --proxy 或 get --proxy 覆盖
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

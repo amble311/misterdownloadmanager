@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! The headers a site rule adds to a download's requests (Options → Connection → Site rules, ! #1778): asked for each address as a request goes there, a redirect…
+- 按地址计算站点规则为下载请求追加的请求头
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- Ruled::plain 列出可走明文 HTTP 的头名，勿随意加入
+- 用户自选头（chosen）优先于规则同名头；规则中的 User-Agent 替换下载自带值
+- kept_back 在 401/403 且缺少规则头时置位，secure 由 after_https 决定
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

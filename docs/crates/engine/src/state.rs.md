@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Resume state: `<file>.mdm.json` beside the part file (notes/ENGINE.md §3). ! ! Request headers (cookies, authorization) are deliberately not stored: whoever r…
+- 读写下载续传状态文件 <file>.mdm.json
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- VERSION 不匹配的状态一律拒绝
+- 刻意不保存请求头（cookie/authorization），续传需重新提供
+- legacy validator 字段只读一次并迁移到 validators，序列化时跳过
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

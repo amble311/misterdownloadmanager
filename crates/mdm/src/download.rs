@@ -304,7 +304,15 @@ fn update_progress(dir: &Path, id: u64, snapshot: &Snapshot) -> Result<()> {
 /// progress on a terminal.
 pub async fn drive(ctx: &Ctx<'_>, id: u64, dl: Download) -> Result<Ending> {
     let started = Instant::now();
-    let mut last = (Instant::now(), dl.snapshot().downloaded);
+    let initial = dl.snapshot();
+    let mut start_url = initial.url.clone();
+    let _ = start_url.set_password(None);
+    crate::diag::record_ignored(
+        ctx.dir,
+        &crate::diag::Event::operation("download.start", format!("download #{id}"))
+            .with_data(json!({ "id": id, "url": start_url.to_string() })),
+    );
+    let mut last = (Instant::now(), initial.downloaded);
     let mut speed = 0.0f64;
     let mut tick = tokio::time::interval(Duration::from_millis(250));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -318,6 +326,11 @@ pub async fn drive(ctx: &Ctx<'_>, id: u64, dl: Download) -> Result<Ending> {
                 dl.cancel();
                 if !cancel_asked {
                     cancel_asked = true;
+                    crate::diag::record_ignored(
+                        ctx.dir,
+                        &crate::diag::Event::abort("download.cancel-requested", "Ctrl+C")
+                            .with_data(json!({ "id": id, "source": "ctrl-c" })),
+                    );
                     if !ctx.json && tty {
                         println!("\npausing…");
                     }
@@ -330,6 +343,11 @@ pub async fn drive(ctx: &Ctx<'_>, id: u64, dl: Download) -> Result<Ending> {
             dl.cancel();
             if !cancel_asked {
                 cancel_asked = true;
+                crate::diag::record_ignored(
+                    ctx.dir,
+                    &crate::diag::Event::abort("download.cancel-requested", "pause marker")
+                        .with_data(json!({ "id": id, "source": "pause-marker" })),
+                );
                 if !ctx.json && tty {
                     println!("\npausing…");
                 }
@@ -421,6 +439,30 @@ pub async fn drive(ctx: &Ctx<'_>, id: u64, dl: Download) -> Result<Ending> {
             let unchecked = out.size_unchecked.then_some(
                 "the server never said the file's size, so it couldn't be checked that all of it arrived",
             );
+            if let Some(w) = &warning {
+                crate::diag::record_ignored(
+                    ctx.dir,
+                    &crate::diag::Event::fallback("download.checksum-mismatch", w.clone())
+                        .with_data(json!({ "id": id })),
+                );
+            }
+            if let Some(u) = unchecked {
+                crate::diag::record_ignored(
+                    ctx.dir,
+                    &crate::diag::Event::fallback("download.size-unchecked", u)
+                        .with_data(json!({ "id": id })),
+                );
+            }
+            crate::diag::record_ignored(
+                ctx.dir,
+                &crate::diag::Event::operation("download.done", format!("download #{id} done"))
+                    .with_data(json!({
+                        "id": id,
+                        "size": size,
+                        "seconds": secs,
+                        "path": path_text,
+                    })),
+            );
             if ctx.json {
                 let mut done = json!({
                     "event": "done",
@@ -466,6 +508,11 @@ pub async fn drive(ctx: &Ctx<'_>, id: u64, dl: Download) -> Result<Ending> {
                 }
                 Ok(())
             })?;
+            crate::diag::record_ignored(
+                ctx.dir,
+                &crate::diag::Event::abort("download.paused", format!("download #{id} paused"))
+                    .with_data(json!({ "id": id, "downloaded": downloaded, "size": size })),
+            );
             if ctx.json {
                 println_json(&json!({
                     "event": "paused",
@@ -499,6 +546,17 @@ pub async fn drive(ctx: &Ctx<'_>, id: u64, dl: Download) -> Result<Ending> {
             let mut url = end.url.clone();
             let _ = url.set_password(None);
             let path = end_file.as_ref().map(|f| f.to_string_lossy().into_owned());
+            crate::diag::record_ignored(
+                ctx.dir,
+                &crate::diag::Event::error("download.failed", message.clone()).with_data(json!({
+                    "id": id,
+                    "url": url.to_string(),
+                    "path": path,
+                    "downloaded": downloaded,
+                    "size": size,
+                    "status": "failed",
+                })),
+            );
             crate::errors::record_ignored(
                 ctx.dir,
                 &crate::errors::ErrorEntry::download(
@@ -506,7 +564,13 @@ pub async fn drive(ctx: &Ctx<'_>, id: u64, dl: Download) -> Result<Ending> {
                     Some(url.to_string()),
                     path,
                     message.clone(),
-                ),
+                )
+                .with_context(json!({
+                    "downloaded": downloaded,
+                    "size": size,
+                    "connections": end.connections.len(),
+                    "status": "failed",
+                })),
             );
             if ctx.json {
                 println_json(&json!({
@@ -555,6 +619,21 @@ pub async fn resume_one(
         .as_ref()
         .map(PathBuf::from)
         .filter(|p| p.exists());
+    crate::diag::record_ignored(
+        ctx.dir,
+        &crate::diag::Event::operation("download.resume", format!("download #{id}"))
+            .with_data(json!({ "id": id, "from_state": saved.is_some() })),
+    );
+    if saved.is_none() {
+        crate::diag::record_ignored(
+            ctx.dir,
+            &crate::diag::Event::fallback(
+                "download.restart",
+                "no resume state left; starting over",
+            )
+            .with_data(json!({ "id": id })),
+        );
+    }
     let dl = if let Some(state_file) = &saved {
         Download::resume(state_file.clone(), headers, options)?
     } else {

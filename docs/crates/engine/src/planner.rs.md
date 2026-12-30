@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Dynamic segmentation planner — pure logic, no I/O. ! ! Implements IDM's documented rule (notes/ENGINE.md §1). When a connection is free it: ! 1. takes an unas…
+- 实现动态分段规划：抢占、切分与初始均分
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 纯逻辑无 I/O，勿引入副作用
+- worker 必须先 claim 再写、写完 commit，切分从已 claim 位置起算
+- 切分点尽量向下对齐 4096，且不小于 min_split
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

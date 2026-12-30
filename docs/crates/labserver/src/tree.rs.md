@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Folders for Link grabber's folder tests (#1774): made-up trees of folders and generated ! files, listed as web servers list a folder (`/idx/{style}/{tree}/…`,…
+- 构造测试用的假目录树并按 HTTP/FTP 风格列出条目
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- HUGE=25000 个文件，超过普通读取器的列举上限
+- hostile 树只真实含 ok.bin 与 sub/inner.bin，其余是 ../、绝对路径、链接等陷阱
+- tree 含带空格的目录与文件名，样式分 apache/nginx/iis 与 MLSD/LIST
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

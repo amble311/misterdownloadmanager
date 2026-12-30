@@ -101,22 +101,31 @@ Each download remembers the proxy it used, so `resume` keeps working with the sa
 after `mdm config` changes. Passwords are never accepted on the command line: put the user name
 in the address and the password in `$MDM_PROXY_PASSWORD`.
 
-### Error collection
+### Error collection and diagnostics
 
-Errors are collected in `errors.log` in the data folder as one JSON object per line:
+Two kinds of records live in the data folder:
 
-- failed downloads (with their id, URL, file and the engine's error),
-- command errors (`Error: …` failures, and rejected command-line arguments),
-- panics, with their source location and, when `RUST_BACKTRACE=1` is set, a backtrace.
+- **Diagnostic events** (`diag.jsonl`): one JSON object per line for key operations
+  (`command.start`, `download.start`, `download.done`, `config.saved`), failures
+  (`command.failed`, `download.failed`, `cli.rejected`), fallbacks (checksum mismatch, restarting
+  without resume state), aborts (Ctrl+C, pause) and crashes (`panic`). The stream rotates to
+  `diag.jsonl.1` at 2 MiB, and the most recent events stay in memory for error reports.
+- **Error reports** (`errors/`): one JSON file per signature for failed downloads (with their id,
+  URL, file, error and download state), command errors (`Error: …` failures and rejected
+  command-line arguments) and panics (with source location and, when `RUST_BACKTRACE=1` is set, a
+  backtrace). Repeated identical errors increment `count` instead of adding a new report; each
+  report carries the version / OS / architecture / working directory, the command line or
+  download context, and the diagnostic events recorded before it. At most 100 reports are kept
+  (oldest dropped). URLs' passwords and values of `Authorization`, `Cookie`, `password`, `token`
+  and `secret` are redacted before writing.
 
-The log is rotated to `errors.log.1` when it reaches 2 MiB, so at most two files are kept.
 Collected errors never change a command's output or exit code.
 
 ```sh
-mdm errors              # the 20 most recent errors, human-readable
-mdm errors --limit 0    # every recorded error
-mdm errors --json       # as a JSON array
-mdm errors --clear      # delete the recorded errors
+mdm errors              # the 20 most recent error reports, human-readable
+mdm errors --limit 0    # every recorded report
+mdm errors --json       # as a JSON array with context and breadcrumbs
+mdm errors --clear      # delete the recorded reports and diagnostic events
 ```
 
 ### Data folder

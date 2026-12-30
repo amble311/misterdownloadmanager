@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! A fake Rapidgator for the engine's tests. Its host names are told apart by the `Host` header ! (the tests resolve them to the lab server, `HOSTS`), and each a…
+- 模拟 Rapidgator 的文件页与限时下载链接供引擎测试
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 主机名靠 Host 头区分（SITE/FILES/FILES2/HOSTS），测试需把主机解析到本服务
+- 链接自首次请求起计时（lasting_link），到期后返回 404
+- 缺少 COOKIE 时页面不含下载链接；id 编码大小、时长、请求次数与是否重定向
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

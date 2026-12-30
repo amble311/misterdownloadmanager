@@ -1,25 +1,62 @@
-//! Error collection: failed downloads, command errors, argument errors and panics are appended
-//! as JSON lines to `errors.log` in the data folder and read back with `mdm errors`.
+//! Error collection: failed downloads, command errors, argument errors and panics are written as
+//! structured reports under `errors/` in the data folder and read back with `mdm errors`.
+//!
+//! Reports are deduplicated by signature (the same kind of error increments `count`), carry the
+//! version, environment, working directory, context, backtrace and the diagnostic events before
+//! the failure, are redacted before writing and are capped in number.
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
+use crate::diag;
 use crate::util::now;
 
-pub const LOG_FILE: &str = "errors.log";
-/// Keep the log bounded: when it reaches this size it is rotated to `errors.log.1` (one backup).
-const MAX_BYTES: u64 = 2 * 1024 * 1024;
+pub const REPORTS_DIR: &str = "errors";
+/// Keep the reports bounded: the oldest report is dropped when this many exist.
+const MAX_REPORTS: usize = 100;
 
-/// One collected error.
+/// The version and machine environment an error happened in.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Environment {
+    pub version: String,
+    pub os: String,
+    pub arch: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+}
+
+impl Environment {
+    pub fn current() -> Self {
+        Environment {
+            version: env!("CARGO_PKG_VERSION").into(),
+            os: std::env::consts::OS.into(),
+            arch: std::env::consts::ARCH.into(),
+            cwd: std::env::current_dir()
+                .ok()
+                .map(|p| p.to_string_lossy().into_owned()),
+        }
+    }
+}
+
+/// One collected error report.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ErrorEntry {
+    /// Last time this error happened.
     pub time: u64,
+    /// First time this error happened.
+    #[serde(default)]
+    pub first_seen: u64,
     /// "download", "command", "cli" or "panic".
     pub kind: String,
     pub message: String,
+    /// Signature grouping the same kind of error; repeated errors accumulate `count`.
+    #[serde(default)]
+    pub signature: String,
+    #[serde(default = "default_count")]
+    pub count: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -32,20 +69,38 @@ pub struct ErrorEntry {
     pub location: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backtrace: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<Environment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<Value>,
+    /// The diagnostic events recorded before the error.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub breadcrumbs: Vec<diag::Event>,
+}
+
+fn default_count() -> u64 {
+    1
 }
 
 impl ErrorEntry {
     fn new(kind: &str, message: impl Into<String>) -> Self {
+        let time = now();
         ErrorEntry {
-            time: now(),
+            time,
+            first_seen: time,
             kind: kind.into(),
             message: message.into(),
+            signature: String::new(),
+            count: 1,
             id: None,
             command: None,
             url: None,
             path: None,
             location: None,
             backtrace: None,
+            environment: None,
+            context: None,
+            breadcrumbs: Vec::new(),
         }
     }
 
@@ -89,84 +144,253 @@ impl ErrorEntry {
             ..ErrorEntry::new("panic", message)
         }
     }
+
+    /// Attach structured context (command line, download state, ...).
+    pub fn with_context(mut self, context: Value) -> Self {
+        self.context = Some(context);
+        self
+    }
+
+    /// Redact secrets, fill in signature/timestamps/environment/breadcrumbs.
+    fn prepare(mut self, dir: &Path) -> Self {
+        self.kind = diag::redact(&self.kind);
+        self.message = diag::redact(&self.message);
+        self.command = self.command.as_deref().map(diag::redact);
+        self.url = self.url.as_deref().map(diag::redact);
+        self.path = self.path.as_deref().map(diag::redact);
+        self.location = self.location.as_deref().map(diag::redact);
+        self.backtrace = self.backtrace.as_deref().map(diag::redact);
+        if let Some(context) = &mut self.context {
+            diag::redact_json(context);
+        }
+        if let Some(environment) = &mut self.environment {
+            environment.cwd = environment.cwd.as_deref().map(diag::redact);
+        }
+        for breadcrumb in &mut self.breadcrumbs {
+            breadcrumb.message = breadcrumb.message.as_deref().map(diag::redact);
+            if let Some(data) = &mut breadcrumb.data {
+                diag::redact_json(data);
+            }
+        }
+        if self.signature.is_empty() {
+            self.signature = signature_of(&self);
+        }
+        self.count = self.count.max(1);
+        if self.time == 0 {
+            self.time = now();
+        }
+        if self.first_seen == 0 {
+            self.first_seen = self.time;
+        }
+        if self.environment.is_none() {
+            self.environment = Some(Environment::current());
+        }
+        if self.breadcrumbs.is_empty() {
+            self.breadcrumbs = diag::breadcrumbs(dir, diag::BREADCRUMB_LIMIT);
+        }
+        self
+    }
 }
 
-/// The error log's path in `dir`.
-pub fn path(dir: &Path) -> PathBuf {
-    dir.join(LOG_FILE)
+/// A readable signature for grouping similar errors: kind, location and the message with digit
+/// runs and whitespace normalized.
+fn signature_of(entry: &ErrorEntry) -> String {
+    let mut normalized = String::new();
+    let mut in_digits = false;
+    for ch in entry.message.trim().chars() {
+        if ch.is_ascii_digit() {
+            if !in_digits {
+                normalized.push('#');
+                in_digits = true;
+            }
+        } else {
+            in_digits = false;
+            normalized.push(ch.to_ascii_lowercase());
+        }
+    }
+    let normalized = normalized.split_whitespace().collect::<Vec<_>>().join(" ");
+    format!(
+        "{}|{}|{}",
+        entry.kind,
+        entry.location.as_deref().unwrap_or(""),
+        normalized
+    )
 }
 
-/// The previous log, kept when the current one is rotated.
-fn rotated(dir: &Path) -> PathBuf {
-    dir.join(format!("{LOG_FILE}.1"))
+/// The folder holding the error reports.
+pub fn dir(data: &Path) -> PathBuf {
+    data.join(REPORTS_DIR)
 }
 
-/// Append an error to the log; returns why it couldn't be written, if it couldn't.
-pub fn record(dir: &Path, entry: &ErrorEntry) -> Result<()> {
-    append(dir, entry, MAX_BYTES)
+fn reports(data: &Path) -> Vec<(PathBuf, u64)> {
+    let Ok(read) = std::fs::read_dir(dir(data)) else {
+        return Vec::new();
+    };
+    let mut files: Vec<(PathBuf, u64)> = read
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "json") && path.is_file())
+        .map(|path| {
+            let seq = path
+                .file_name()
+                .and_then(|name| name.to_string_lossy().split('-').next()?.parse().ok())
+                .unwrap_or(0);
+            (path, seq)
+        })
+        .collect();
+    files.sort_by_key(|(_, seq)| *seq);
+    files
+}
+
+/// Append an error report; returns why it couldn't be written, if it couldn't.
+pub fn record(data: &Path, entry: &ErrorEntry) -> Result<()> {
+    let entry = entry.clone().prepare(data);
+    let folder = dir(data);
+    std::fs::create_dir_all(&folder)
+        .with_context(|| format!("creating the error reports folder {}", folder.display()))?;
+    let hash = fnv1a_hex(&entry.signature);
+    if let Some((path, mut old)) = existing(&folder, &hash) {
+        old.count += entry.count;
+        old.time = entry.time;
+        old.message = entry.message;
+        old.signature = entry.signature;
+        old.id = entry.id.or(old.id);
+        old.command = entry.command.or(old.command);
+        old.url = entry.url.or(old.url);
+        old.path = entry.path.or(old.path);
+        old.location = entry.location.or(old.location);
+        if entry.backtrace.is_some() {
+            old.backtrace = entry.backtrace;
+        }
+        if entry.environment.is_some() {
+            old.environment = entry.environment;
+        }
+        if entry.context.is_some() {
+            old.context = entry.context;
+        }
+        if !entry.breadcrumbs.is_empty() {
+            old.breadcrumbs = entry.breadcrumbs;
+        }
+        return write_report(&path, &old);
+    }
+    let existing_files = reports(data);
+    for (old_path, _) in existing_files.iter().take(
+        existing_files
+            .len()
+            .saturating_sub(MAX_REPORTS.saturating_sub(1)),
+    ) {
+        let _ = std::fs::remove_file(old_path);
+    }
+    let seq = existing_files
+        .iter()
+        .map(|(_, seq)| *seq)
+        .max()
+        .unwrap_or(0)
+        + 1;
+    let path = folder.join(format!("{seq:06}-{hash}.json"));
+    write_report(&path, &entry)
 }
 
 /// [`record`], ignoring I/O errors: collecting an error must never fail the command itself.
-pub fn record_ignored(dir: &Path, entry: &ErrorEntry) {
-    let _ = record(dir, entry);
+pub fn record_ignored(data: &Path, entry: &ErrorEntry) {
+    let _ = record(data, entry);
 }
 
-fn append(dir: &Path, entry: &ErrorEntry, max_bytes: u64) -> Result<()> {
-    std::fs::create_dir_all(dir)
-        .with_context(|| format!("creating the data folder {}", dir.display()))?;
-    let log = path(dir);
-    if std::fs::metadata(&log)
-        .map(|m| m.len() >= max_bytes)
-        .unwrap_or(false)
-    {
-        let old = rotated(dir);
-        let _ = std::fs::remove_file(&old);
-        let _ = std::fs::rename(&log, &old);
+fn existing(folder: &Path, hash: &str) -> Option<(PathBuf, ErrorEntry)> {
+    let suffix = format!("-{hash}.json");
+    for path in reports_from(folder) {
+        if path
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().ends_with(&suffix))
+        {
+            let Ok(bytes) = std::fs::read(&path) else {
+                continue;
+            };
+            if let Ok(entry) = serde_json::from_slice::<ErrorEntry>(&bytes) {
+                return Some((path, entry));
+            }
+        }
     }
-    let mut line = serde_json::to_vec(entry)?;
-    line.push(b'\n');
-    let mut file = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&log)
-        .with_context(|| format!("opening {}", log.display()))?;
-    file.write_all(&line)
-        .with_context(|| format!("writing {}", log.display()))
+    None
 }
 
-/// All recorded errors, oldest first. Lines that don't read as an entry are skipped.
-pub fn read(dir: &Path) -> Vec<ErrorEntry> {
+fn reports_from(folder: &Path) -> Vec<PathBuf> {
+    let Ok(read) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut files: Vec<PathBuf> = read
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "json") && path.is_file())
+        .collect();
+    files.sort();
+    files
+}
+
+fn write_report(path: &Path, entry: &ErrorEntry) -> Result<()> {
+    let bytes = serde_json::to_vec_pretty(entry)?;
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "report.json".into());
+    let tmp = path.with_file_name(format!("{name}.tmp.{}", std::process::id()));
+    std::fs::write(&tmp, bytes).with_context(|| format!("writing {}", tmp.display()))?;
+    if let Err(e) = std::fs::rename(&tmp, path) {
+        // Windows refuses to replace an existing file with a rename.
+        let _ = std::fs::remove_file(path);
+        if let Err(e2) = std::fs::rename(&tmp, path) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e2).with_context(|| format!("writing {}", path.display()));
+        }
+        let _ = e;
+    }
+    Ok(())
+}
+
+/// All recorded reports, oldest first. Files that don't read as a report are skipped.
+pub fn read(data: &Path) -> Vec<ErrorEntry> {
     let mut entries = Vec::new();
-    for file in [rotated(dir), path(dir)] {
-        let Ok(text) = std::fs::read_to_string(&file) else {
+    for path in reports_from(&dir(data)) {
+        let Ok(bytes) = std::fs::read(&path) else {
             continue;
         };
-        for line in text.lines() {
-            if line.trim().is_empty() {
-                continue;
-            }
-            if let Ok(entry) = serde_json::from_str::<ErrorEntry>(line) {
-                entries.push(entry);
-            }
+        if let Ok(entry) = serde_json::from_slice::<ErrorEntry>(&bytes) {
+            entries.push(entry);
         }
     }
     entries
 }
 
-/// Delete the recorded errors (both the current log and its backup).
-pub fn clear(dir: &Path) -> Result<()> {
-    for file in [path(dir), rotated(dir)] {
-        match std::fs::remove_file(&file) {
-            Ok(()) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(e).with_context(|| format!("removing {}", file.display())),
-        }
+/// Delete the recorded reports.
+pub fn clear(data: &Path) -> Result<()> {
+    let folder = dir(data);
+    for path in reports_from(&folder) {
+        std::fs::remove_file(&path).with_context(|| format!("removing {}", path.display()))?;
+    }
+    match std::fs::remove_dir(&folder) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        // Not empty (unexpected extra files): leave the folder.
+        Err(_) => {}
+    }
+    // Clean up the legacy single-file log when present.
+    for legacy in [data.join("errors.log"), data.join("errors.log.1")] {
+        let _ = std::fs::remove_file(legacy);
     }
     Ok(())
 }
 
-/// Record panics in `dir` (when known) before printing the usual panic message.
-pub fn install_panic_hook(dir: Option<PathBuf>) {
+fn fnv1a_hex(text: &str) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in text.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{hash:016x}")
+}
+
+/// Record panics in `data` (when known) before printing the usual panic message.
+pub fn install_panic_hook(data: Option<PathBuf>) {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let message = panic_message(info);
@@ -177,8 +401,19 @@ pub fn install_panic_hook(dir: Option<PathBuf>) {
             .ok()
             .filter(|v| v != "0")
             .map(|_| std::backtrace::Backtrace::force_capture().to_string());
-        if let Some(dir) = &dir {
-            record_ignored(dir, &ErrorEntry::panic(message, location, backtrace));
+        if let Some(data) = &data {
+            diag::record_ignored(
+                data,
+                &diag::Event::crash("panic", message.clone()).with_data(json!({
+                    "location": location.clone(),
+                    "pid": std::process::id(),
+                })),
+            );
+            record_ignored(
+                data,
+                &ErrorEntry::panic(message, location, backtrace)
+                    .with_context(json!({ "pid": std::process::id() })),
+            );
         }
         previous(info);
     }));
@@ -211,33 +446,120 @@ mod tests {
         let two = ErrorEntry::command("status", "no download with id 9");
         record(dir, &one).unwrap();
         record(dir, &two).unwrap();
-        assert_eq!(read(dir), vec![one, two]);
+        let entries = read(dir);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].kind, "download");
+        assert_eq!(entries[0].id, Some(1));
+        assert_eq!(entries[0].count, 1);
+        assert!(!entries[0].signature.is_empty());
+        let environment = entries[0].environment.as_ref().unwrap();
+        assert_eq!(environment.version, env!("CARGO_PKG_VERSION"));
+        assert_eq!(entries[1].kind, "command");
+        assert_eq!(entries[1].command.as_deref(), Some("status"));
         clear(dir).unwrap();
         assert!(read(dir).is_empty());
-        // Clearing an empty or missing log is fine.
+        // Clearing an empty or missing set of reports is fine.
         clear(dir).unwrap();
     }
 
     #[test]
-    fn rotation_keeps_the_previous_log_and_skips_bad_lines() {
+    fn dedupes_by_signature_and_counts() {
         let dir = tempfile::tempdir().unwrap();
         let dir = dir.path();
-        let first = ErrorEntry::command("one", "first");
-        let second = ErrorEntry::command("two", "second");
-        record(dir, &first).unwrap();
-        append(dir, &second, 1).unwrap();
-        assert!(rotated(dir).exists());
-        assert_eq!(read(dir), vec![first.clone(), second.clone()]);
+        record(
+            dir,
+            &ErrorEntry::download(1, Some("http://a/f".into()), None, "connection refused"),
+        )
+        .unwrap();
+        record(
+            dir,
+            &ErrorEntry::download(2, Some("http://b/f".into()), None, "connection refused"),
+        )
+        .unwrap();
+        record(dir, &ErrorEntry::command("status", "no download with id 9")).unwrap();
+        record(
+            dir,
+            &ErrorEntry::command("status", "no download with id 10"),
+        )
+        .unwrap();
+        let entries = read(dir);
+        assert_eq!(entries.len(), 2, "{entries:?}");
+        assert_eq!(entries[0].kind, "download");
+        assert_eq!(entries[0].count, 2);
+        assert_eq!(entries[0].id, Some(2));
+        assert_eq!(entries[1].kind, "command");
+        assert_eq!(entries[1].count, 2);
+    }
 
-        let mut file = std::fs::OpenOptions::new()
-            .append(true)
-            .open(path(dir))
+    #[test]
+    fn redacts_before_writing() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path();
+        record(
+            dir,
+            &ErrorEntry::download(
+                1,
+                Some("http://ann:secret@example.com/f".into()),
+                None,
+                "failed with token=abc123",
+            )
+            .with_context(json!({ "password": "hunter2", "argv": ["mdm", "url?token=xyz"] })),
+        )
+        .unwrap();
+        let text =
+            std::fs::read_to_string(reports_from(&super::dir(dir)).into_iter().next().unwrap())
+                .unwrap();
+        assert!(!text.contains("secret"), "{text}");
+        assert!(!text.contains("abc123"), "{text}");
+        assert!(!text.contains("hunter2"), "{text}");
+        assert!(!text.contains("xyz"), "{text}");
+        assert!(text.contains("***"), "{text}");
+    }
+
+    #[test]
+    fn caps_the_number_of_reports() {
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path();
+        let labels: Vec<String> = (0..MAX_REPORTS + 5)
+            .map(|i| {
+                format!(
+                    "{}{}",
+                    char::from(b'a' + (i / 26) as u8),
+                    char::from(b'a' + (i % 26) as u8)
+                )
+            })
+            .collect();
+        for label in &labels {
+            record(
+                dir,
+                &ErrorEntry::command("cmd", format!("unique failure {label}")),
+            )
             .unwrap();
-        writeln!(file, "not json").unwrap();
-        drop(file);
-        let third = ErrorEntry::panic("boom", Some("src/main.rs:1:2".into()), None);
-        record(dir, &third).unwrap();
-        assert_eq!(read(dir), vec![first, second, third]);
+        }
+        let entries = read(dir);
+        assert_eq!(entries.len(), MAX_REPORTS);
+        assert!(
+            entries[0].message.contains(&labels[5]),
+            "{}",
+            entries[0].message
+        );
+    }
+
+    #[test]
+    fn reports_carry_breadcrumbs() {
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path();
+        diag::record_ignored(dir, &diag::Event::operation("download.start", "started"));
+        record(dir, &ErrorEntry::command("get", "failed")).unwrap();
+        let entries = read(dir);
+        assert_eq!(entries.len(), 1);
+        assert!(entries[0].breadcrumbs.len() <= diag::BREADCRUMB_LIMIT);
+        assert!(
+            entries[0]
+                .breadcrumbs
+                .iter()
+                .any(|event| event.event == "download.start")
+        );
     }
 
     #[test]
@@ -257,5 +579,7 @@ mod tests {
             entries[0].message
         );
         assert!(entries[0].location.is_some());
+        let events = diag::read(dir.path());
+        assert!(events.iter().any(|e| e.kind == "crash"));
     }
 }

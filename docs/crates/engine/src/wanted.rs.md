@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! How many connections a running download keeps open (#2687): the number it started with, and ! the one the user picks while it runs ([`crate::download::Downloa…
+- 跟踪下载的目标连接数与当前已开启的连接
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- want 为 0 表示尚未设置，由下载选项决定初始连接数
+- 编号 1 的连接始终保留，关闭时优先关闭编号最大的；扩容时复用最小空闲编号
+- 关闭中的连接需先写完已收到的数据再退出，编号只有在其任务结束后才可被重新占用
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

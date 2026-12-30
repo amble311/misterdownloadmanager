@@ -1673,7 +1673,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-engine"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "base64",
  "brotli 9.1.3",
@@ -1732,7 +1732,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-labserver"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
@@ -1764,7 +1764,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-terminal"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "chrono",

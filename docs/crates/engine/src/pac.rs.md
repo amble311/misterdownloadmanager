@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Proxy auto-config (Options → Proxy / Socks → "Use automatic configuration script"): the ! script's `FindProxyForURL(url, host)` decides the proxy for each add…
+- 在 QuickJS 沙箱中执行 PAC 脚本并给出代理路由
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 结果按脚本与传给脚本的地址缓存，改缓存键需考虑路径/端口差异
+- https 地址被裁剪为 `https://host:port/` 再交给脚本
+- 脚本无文件与模块、受内存与时间限制，helper 函数须在此实现
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

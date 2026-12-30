@@ -5,7 +5,7 @@
 
 ## 职责
 
-- （待补充：该文件的职责）
+- Rust workspace 配置：三个成员 crate（mdm/engine/labserver）、统一依赖版本与 workspace.package.version（当前 0.7.0）
 
 ## 关键符号
 
@@ -17,11 +17,11 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 修改版本号时同步 package.json、AGENTS.md、README 与 CHANGELOG.md
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! The certificates secure connections (HTTPS, FTPS, DNS over TLS or HTTPS) check servers with: ! the system's, and Mozilla's ([`mozilla_roots`], the ones Firefo…
+- 组装 TLS 信任根：系统证书加 Mozilla 证书
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 系统无证书时仍返回客户端，安全连接以 NO_ROOTS 失败并映射为 Error::NoCertificates
+- NO_ROOTS 文案供命令行与事件日志使用，各接口自行措辞
+- provider() 为 crate 内共享的 aws_lc_rs 提供者，torrent 会话同样使用
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

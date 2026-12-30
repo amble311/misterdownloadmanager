@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! ZIPs for the tests of taking files out of a ZIP on its server (#1775): made in memory, the ! same bytes every time, served whole or in parts (`/zip/{name}`),…
+- 在内存中构造测试用 ZIP 归档供服务器端解压测试
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- end_of 按 len-22-COMMENT.len() 定位结束记录，改 COMMENT 需同步
+- 用 OnceLock 缓存以保证每次字节一致；含 zip64/hostile/overlap/bigdir 变体
+- 加密与 BZIP2 条目、越界路径名、CRC 不符等条目应被拒绝
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

@@ -5,7 +5,7 @@
 
 ## 职责
 
-- 以真实 mdm 二进制对 labserver 跑端到端 CLI 测试
+- 以真实 mdm 二进制对实验室服务器做端到端测试
 
 ## 关键符号
 
@@ -17,13 +17,14 @@
 
 ## 修改时注意
 
-- run() 设置 MDM_DATA_DIR 并清除 MDM_DOWNLOADS、MDM_PROXY_PASSWORD
-- 记录断言依赖数据目录下的 downloads.json 结构
-- 测试用 multi_thread 运行时，两个 worker 线程
+- run() 清空代理相关环境变量并设 MDM_DATA_DIR，避免继承宿主配置
+- 断言依赖 downloads.json 的首条记录结构
+- `errors_are_collected_and_can_be_read_and_cleared` 覆盖下载/命令/参数错误收集与清空；`errors_are_deduped_redacted_and_carry_breadcrumbs` 覆盖去重计数、环境/面包屑、URL 密码脱敏与 diag.jsonl 事件流
+- 需 multi_thread 运行时与至少两个 worker 才能跑通
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

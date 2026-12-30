@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Sparse part files (D-008 amendment, 2026-10-29). ! ! Extending a file with `set_len` and then writing far into it makes NTFS zero-fill everything ! before the…
+- 将大文件标记为稀疏以避免 NTFS 零填充
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- MIN_SIZE 5 MiB 以下不做稀疏处理
+- set() 在不支持的文件系统上返回 false，下载按原路径继续
+- 含 unsafe 的 DeviceIoControl 调用；须在 set_len 之前标记，写完后再清除
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

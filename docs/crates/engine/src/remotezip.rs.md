@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Files out of a ZIP on a server (#1775). A ZIP keeps its table of contents (the central ! directory) at its end, so on a server that sends parts of a file (`Ra…
+- 通过 Range 请求列举并抓取远端 ZIP 中的单个文件
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 所有服务器数据按不可信处理：受 MAX_DIRECTORY/MAX_ENTRIES/MAX_NAME 限制
+- 条目重叠、头部与中央目录不一致、解压字节数或 CRC-32 不符都要拒绝
+- 仅支持 Stored 与 Deflate；非相对普通路径名不出现在列表中
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

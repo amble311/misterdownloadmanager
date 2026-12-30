@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Downloads through a service account (#44, debrid services such as Real-Debrid): a file host's ! link is turned, through the service's API and the user's own a…
+- 定义 Unlocker 抽象以经服务账号换取直链
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- unlock 返回 Ok(None) 表示该服务不支持此主机，引擎自行下载原链接
+- 直链不得出现在列表、复制地址与事件日志中（日志只记其服务器）
+- 直链会过期，引擎需在失效后再次调用 unlock
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

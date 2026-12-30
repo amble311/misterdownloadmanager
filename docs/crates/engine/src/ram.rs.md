@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! The computer's free memory, as its system counts it for a program that wants more: what a ! download may keep in memory for a disk that is behind (`download::…
+- 查询系统当前可用内存字节数，供下载方按平台取值
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- available() 过滤掉 0，系统说不出来时返回 None，调用方需自行保留上限
+- 各平台口径不同：Windows 可用物理内存、Linux MemAvailable、macOS 空闲百分比×总内存
+- unsafe FFI 调用：MEMORYSTATUSEX 需先置 dwLength 为结构体大小
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

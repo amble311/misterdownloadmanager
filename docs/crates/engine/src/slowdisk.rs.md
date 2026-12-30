@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! A disk slower than the network, for tests and measurements (#361, #782): with ! `Options::slow_disk`, the part file's writes and flushes go through it. It beh…
+- 模拟慢磁盘以限速分片文件的写入与刷盘
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- rate 为 0 表示与真实磁盘同速，仅 flush_takes 生效
+- 真实 flush 必须在写入放行后执行（#1626），否则会重复计入耗时
+- flush 期间需阻塞后续写入，模拟 NTFS 行为
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

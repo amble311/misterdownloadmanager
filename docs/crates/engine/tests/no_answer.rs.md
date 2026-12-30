@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! #3470: a server that closes the connection of whatever claims to be a browser without any ! answer (Hetzner's speed test files). Cut off twice under the brows…
+- 验证服务器无响应直接断开时改用自有 UA 重试一次
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 依赖 labserver 的 drop_browsers 故障模拟该服务器行为
+- 仅在浏览器 UA 下被断开后才改用 own_agent；普通断网不应改变行为
+- retry_delay 设为 50ms，改动重试参数会拖慢测试
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

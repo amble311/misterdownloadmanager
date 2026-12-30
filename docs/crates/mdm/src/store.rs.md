@@ -5,7 +5,7 @@
 
 ## 职责
 
-- 持久化终端下载列表到 downloads.json 并加锁写入
+- 读写 mdm 数据目录中的下载列表与配置文件
 
 ## 关键符号
 
@@ -17,13 +17,13 @@
 
 ## 修改时注意
 
-- 数据目录取 MDM_DATA_DIR，否则 dirs::data_dir()/mdm
-- Record 的 to_dir、connections 等字段带 serde 默认值
-- 保存的请求头不含 Cookie 一项
+- downloads.json 需原子写入并由锁文件保护，避免并发损坏
+- Record 新字段应带 serde default，以兼容旧数据文件
+- data_dir 优先取 MDM_DATA_DIR，否则用系统数据目录，取不到时报错
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

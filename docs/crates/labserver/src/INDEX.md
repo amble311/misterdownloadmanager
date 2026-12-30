@@ -18,7 +18,7 @@
 | [`debrid_torrents.rs`](./debrid_torrents.rs.md) | 模拟 debrid 服务的种子添加、轮询与文件链接接口 |
 | [`debrid.rs`](./debrid.rs.md) | 实现供测试用的假 Real-Debrid API 与文件主机 |
 | [`drive.rs`](./drive.rs.md) | 实现测试用的假 Google Drive 服务与页面 |
-| [`faults.rs`](./faults.rs.md) | ! Fault injection settings. One representation for both the server default (`--faults`) and ! per-URL overrides (query string): `rate=100000&max_conns=2&drop_af… |
+| [`faults.rs`](./faults.rs.md) | 定义并解析故障注入配置（限速、并发、断连） |
 | [`feeds.rs`](./feeds.rs.md) | ! RSS feeds for the app's RSS tests (#39): a made-up show's feed (RSS 2.0 or Atom) that grows ! episode by episode, and a feed of the `.torrent` files in a fold… |
 | [`ftp.rs`](./ftp.rs.md) | 实现测试用 FTP/FTPS 服务器，提供确定性文件与目录 |
 | [`github.rs`](./github.rs.md) | 搭建假 GitHub：API 限流、release 页面与资源重定向 |
@@ -32,17 +32,17 @@
 | [`main.rs`](./main.rs.md) | 解析命令行参数并启动 lab 测试服务器 |
 | [`mediafire.rs`](./mediafire.rs.md) | 实现供引擎测试用的假 MediaFire 站点 |
 | [`pages.rs`](./pages.rs.md) | ! Web pages for the browser extension's tests (tools/extension/e2e.mjs): `/page` (links, videos, ! audio, adaptive streams; optionally under a strict Content-Se… |
-| [`rapidgator.rs`](./rapidgator.rs.md) | ! A fake Rapidgator for the engine's tests. Its host names are told apart by the `Host` header ! (the tests resolve them to the lab server, `HOSTS`), and each a… |
-| [`server.rs`](./server.rs.md) | ! The lab HTTP server: generated files with Range support, a request log, and fault injection. ! ! Routes (every parameter is listed by `GET /`, [`HELP`]): ! -… |
-| [`socks.rs`](./socks.rs.md) | ! A SOCKS proxy for the tests (#1558): SOCKS5 (with or without a user name and password), ! SOCKS4 and SOCKS4a. It records where each connection asked to go, a… |
-| [`streams.rs`](./streams.rs.md) | ! Adaptive streams for the browser tests: an HLS master playlist with two video variants and an ! audio rendition, and a DASH manifest with the same tracks (and… |
-| [`tree.rs`](./tree.rs.md) | ! Folders for Link grabber's folder tests (#1774): made-up trees of folders and generated ! files, listed as web servers list a folder (`/idx/{style}/{tree}/…`,… |
-| [`wetransfer.rs`](./wetransfer.rs.md) | ! A fake WeTransfer for the engine's tests (#2706). Its host names are told apart by the `Host` ! header (the tests resolve them to the lab server, `HOSTS`), an… |
-| [`zip.rs`](./zip.rs.md) | ! ZIPs for the tests of taking files out of a ZIP on its server (#1775): made in memory, the ! same bytes every time, served whole or in parts (`/zip/{name}`),… |
+| [`rapidgator.rs`](./rapidgator.rs.md) | 模拟 Rapidgator 的文件页与限时下载链接供引擎测试 |
+| [`server.rs`](./server.rs.md) | 实现测试用 HTTP 服务：生成文件、Range、请求日志与故障注入 |
+| [`socks.rs`](./socks.rs.md) | 实现测试用 SOCKS5/4/4a 代理并记录转发连接 |
+| [`streams.rs`](./streams.rs.md) | 生成 HLS/DASH 自适应流清单与分片供浏览器测试 |
+| [`tree.rs`](./tree.rs.md) | 构造测试用的假目录树并按 HTTP/FTP 风格列出条目 |
+| [`wetransfer.rs`](./wetransfer.rs.md) | 搭建假 WeTransfer 站点，模拟短链、页面与签名地址 API |
+| [`zip.rs`](./zip.rs.md) | 在内存中构造测试用 ZIP 归档供服务器端解压测试 |
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

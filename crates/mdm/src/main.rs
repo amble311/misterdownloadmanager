@@ -6,6 +6,7 @@
 //! server and no daemon process are needed. The proxy follows the system's settings by default
 //! and can be set by hand (`config --proxy ...` or `get --proxy ...`).
 
+mod diag;
 mod download;
 mod errors;
 mod store;
@@ -223,7 +224,17 @@ fn main() -> ExitCode {
                 && let Ok(data) = store::data_dir()
             {
                 let _ = std::fs::create_dir_all(&data);
-                errors::record_ignored(&data, &errors::ErrorEntry::cli(error.to_string()));
+                let message = error.to_string();
+                let argv: Vec<String> = std::env::args().collect();
+                diag::record_ignored(
+                    &data,
+                    &diag::Event::error("cli.rejected", message.clone())
+                        .with_data(json!({ "argv": argv })),
+                );
+                errors::record_ignored(
+                    &data,
+                    &errors::ErrorEntry::cli(message).with_context(json!({ "argv": argv })),
+                );
             }
             let _ = error.print();
             return ExitCode::from(code.clamp(0, 255) as u8);
@@ -234,14 +245,46 @@ fn main() -> ExitCode {
     let data = store::data_dir().ok();
     if let Some(dir) = &data {
         let _ = std::fs::create_dir_all(dir);
+        diag::record_ignored(
+            dir,
+            &diag::Event::operation("command.start", format!("mdm {command}"))
+                .with_data(json!({ "command": command, "json": json })),
+        );
     }
     errors::install_panic_hook(data.clone());
     match run(cli) {
-        Ok(code) => code,
+        Ok(code) => {
+            if let Some(dir) = &data {
+                let outcome = if code == ExitCode::SUCCESS {
+                    "ok"
+                } else {
+                    "failed"
+                };
+                diag::record_ignored(
+                    dir,
+                    &diag::Event::operation("command.finish", format!("mdm {command}"))
+                        .with_data(json!({ "command": command, "outcome": outcome })),
+                );
+            }
+            code
+        }
         Err(error) => {
             let message = format!("{error:#}");
             if let Some(dir) = &data {
-                errors::record_ignored(dir, &errors::ErrorEntry::command(command, message.clone()));
+                diag::record_ignored(
+                    dir,
+                    &diag::Event::error("command.failed", message.clone())
+                        .with_data(json!({ "command": command })),
+                );
+                let context = json!({
+                    "argv": std::env::args().collect::<Vec<_>>(),
+                    "json": json,
+                    "data_dir": dir.to_string_lossy(),
+                });
+                errors::record_ignored(
+                    dir,
+                    &errors::ErrorEntry::command(command, message.clone()).with_context(context),
+                );
             }
             if json {
                 println_json(&json!({ "error": message }));
@@ -580,6 +623,11 @@ fn cmd_pause(data: &Path, ids: Vec<u64>, json: bool) -> Result<ExitCode> {
                 let marker = store::pause_marker(data, id);
                 std::fs::write(&marker, b"")
                     .with_context(|| format!("writing {}", marker.display()))?;
+                diag::record_ignored(
+                    data,
+                    &diag::Event::operation("pause.requested", format!("download #{id}"))
+                        .with_data(json!({ "id": id, "pid": record.pid })),
+                );
                 let deadline = Instant::now() + Duration::from_secs(10);
                 let mut paused = false;
                 while Instant::now() < deadline {
@@ -600,6 +648,14 @@ fn cmd_pause(data: &Path, ids: Vec<u64>, json: bool) -> Result<ExitCode> {
                     }
                 } else {
                     let _ = std::fs::remove_file(&marker);
+                    diag::record_ignored(
+                        data,
+                        &diag::Event::warning(
+                            "pause.timeout",
+                            format!("download #{id} did not pause in time"),
+                        )
+                        .with_data(json!({ "id": id, "pid": record.pid })),
+                    );
                     anyhow::bail!(
                         "download #{id} did not pause in time (pid {:?})",
                         record.pid
@@ -674,7 +730,7 @@ fn cmd_resume(data: &Path, args: ResumeArgs, json: bool) -> Result<ExitCode> {
     Ok(code)
 }
 
-fn delete_files(record: &Record) {
+fn delete_files(data: &Path, record: &Record) {
     let mut paths: Vec<PathBuf> = Vec::new();
     let dest = record
         .file
@@ -689,8 +745,16 @@ fn delete_files(record: &Record) {
         paths.push(PathBuf::from(state));
     }
     for path in paths {
-        if path.is_file() {
-            let _ = std::fs::remove_file(path);
+        if path.is_file()
+            && let Err(e) = std::fs::remove_file(&path)
+        {
+            diag::record_ignored(
+                data,
+                &diag::Event::warning(
+                    "file.delete-failed",
+                    format!("removing {}: {e}", path.display()),
+                ),
+            );
         }
     }
 }
@@ -713,7 +777,7 @@ fn cmd_remove(data: &Path, args: RemoveArgs, json: bool) -> Result<ExitCode> {
         if args.delete
             && let Some(record) = store.get(id)
         {
-            delete_files(record);
+            delete_files(data, record);
         }
         Store::update(data, |fresh| {
             fresh.downloads.retain(|record| record.id != id);
@@ -783,6 +847,11 @@ fn cmd_config(data: &Path, args: ConfigArgs, json: bool) -> Result<ExitCode> {
     }
     if changed {
         config.save(data)?;
+        diag::record_ignored(
+            data,
+            &diag::Event::operation("config.saved", "settings saved")
+                .with_data(json!({ "proxy": config.proxy })),
+        );
     }
     let effective = config
         .proxy
@@ -820,18 +889,20 @@ fn cmd_config(data: &Path, args: ConfigArgs, json: bool) -> Result<ExitCode> {
 fn cmd_errors(data: &Path, args: ErrorsArgs, json: bool) -> Result<ExitCode> {
     if args.clear {
         errors::clear(data)?;
+        diag::clear(data).context("clearing the diagnostic events")?;
         if json {
             println!(
                 "{}",
                 serde_json::to_string(&json!({
                     "cleared": true,
-                    "log": errors::path(data).to_string_lossy(),
+                    "errors_dir": errors::dir(data).to_string_lossy(),
+                    "diag_log": diag::path(data).to_string_lossy(),
                 }))?
             );
         } else {
             println!(
-                "Cleared the recorded errors ({}).",
-                errors::path(data).display()
+                "Cleared the recorded errors and diagnostic events ({}).",
+                errors::dir(data).display()
             );
         }
         return Ok(ExitCode::SUCCESS);
@@ -853,10 +924,16 @@ fn cmd_errors(data: &Path, args: ErrorsArgs, json: bool) -> Result<ExitCode> {
             Some(id) => format!("{} #{id}", entry.kind),
             None => entry.kind.clone(),
         };
+        let count = if entry.count > 1 {
+            format!(" x{}", entry.count)
+        } else {
+            String::new()
+        };
         println!(
-            "{}  {:<12}  {}",
+            "{}  {:<12}{}  {}",
             fmt_time(entry.time),
             tag,
+            count,
             entry.message.replace('\n', " ")
         );
         if let Some(command) = &entry.command {
@@ -898,7 +975,8 @@ fn cmd_info(data: &Path, json: bool) -> Result<ExitCode> {
                 "store": Store::path(data).to_string_lossy(),
                 "default_output": downloads.to_string_lossy(),
                 "proxy": proxy,
-                "errors_log": errors::path(data).to_string_lossy(),
+                "errors_dir": errors::dir(data).to_string_lossy(),
+                "diag_log": diag::path(data).to_string_lossy(),
                 "downloads": store.downloads.len(),
             }))?
         );
@@ -908,7 +986,8 @@ fn cmd_info(data: &Path, json: bool) -> Result<ExitCode> {
         println!("Download list:   {}", Store::path(data).display());
         println!("Default output:  {}", downloads.display());
         println!("Proxy:           {} ({})", proxy, proxy_description(&proxy));
-        println!("Error log:       {}", errors::path(data).display());
+        println!("Error reports:   {}", errors::dir(data).display());
+        println!("Diagnostics:     {}", diag::path(data).display());
         println!("Recorded:        {}", store.downloads.len());
     }
     Ok(ExitCode::SUCCESS)

@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Name resolution for downloads: a dead address must not stall every new connection. ! ! hyper tries a host's addresses of one family one after another, each wi…
+- 为下载解析域名：按配置选 DNS 并竞态连接多地址
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 本地名与 hosts 始终走系统解析，公共 DNS 不可代答
+- 选定 DNS 报 NXDOMAIN 时不回退系统，避免破坏过滤 DNS
+- 单地址主机直接透传，不做竞态；绑定网卡时丢弃不可达地址族
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

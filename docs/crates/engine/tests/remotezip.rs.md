@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! #1775: files taken out of a ZIP on its server, from the lab server's made-up ZIPs ! (labserver's `zip.rs`): the table read with a few small requests, ZIP64 to…
+- 用实验室服务器的假 ZIP 测试远程 ZIP 的列举与单文件抓取
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 依赖 labserver 的 zip.rs 造出的 ZIP，测试需先启动 LabServer
+- Sink 把读到的内容整体落盘到临时目录，按条目名写入
+- 覆盖拒绝场景：无 Range、加密、其他压缩方法、越界名、表说谎、条目重叠、表过大
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

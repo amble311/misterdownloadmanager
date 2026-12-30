@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! End-to-end: downloads a browser form starts (`Options::post`), against a small server of ! their own (the lab server answers GET only), and the hook that sees…
+- 端到端测试 Options::post 表单下载与文件钩子
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- lab server 只答 GET，本测试自建 TcpListener 服务
+- Server 记录请求与并发峰值，断言依赖 handler 的响应
+- 钩子观察分片文件创建，改动需与落盘时序一致
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

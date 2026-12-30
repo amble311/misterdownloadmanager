@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Whole-file checksums (beyond IDM, D-015): verify a finished download when its hash is known — ! given by the user, published by the file's site, or announced…
+- 按已知哈希校验下载完成文件的完整性
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- Origin 决定不匹配的后果：用户/站点公布的哈希必须匹配否则失败，服务端自报的仅告警并保留文件
+- 服务端公布的是其存储对象的哈希，编码/解码后可能与实际传输内容不同，不可当作硬性失败
+- Algo 与 Origin 参与 serde 序列化（小写命名），改动需保持兼容；name() 输出用于展示
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

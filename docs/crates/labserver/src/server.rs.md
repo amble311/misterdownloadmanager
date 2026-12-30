@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! The lab HTTP server: generated files with Range support, a request log, and fault injection. ! ! Routes (every parameter is listed by `GET /`, [`HELP`]): ! -…
+- 实现测试用 HTTP 服务：生成文件、Range、请求日志与故障注入
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 路由与参数以 `GET /` 与 `HELP` 为准，新增路由需同步文档
+- 内容按 seed 确定性生成，改动生成逻辑会影响既有断言
+- /redirect 的 ttl_ms、uses 与 /gen 的 link 过期语义相互独立，勿混用
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

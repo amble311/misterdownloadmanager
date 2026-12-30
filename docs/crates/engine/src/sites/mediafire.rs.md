@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! MediaFire (#952). A file's page (`www.mediafire.com/file/<key>/<name>/file`) holds its ! download button, whose address (`download<N>.mediafire.com/<ticket>/<…
+- 识别 MediaFire 页面并从文件页取回下载地址
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 只按结构匹配（按钮 id、地址形状），不依赖页面文案
+- is_site 需拒绝 mediafire.com.example 之类相似主机
+- 过期地址会跳到 download_repair.php，须回到文件页重取
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

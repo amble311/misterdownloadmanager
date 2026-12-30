@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Fault injection settings. One representation for both the server default (`--faults`) and ! per-URL overrides (query string): `rate=100000&max_conns=2&drop_af…
+- 定义并解析故障注入配置（限速、并发、断连）
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- deny_unknown_fields + serde(default)，新增字段要兼容旧串
+- 字节数走 size_opt 反序列化，支持 1M 之类写法
+- rate 限单个响应，link_rate 为所有连接共享，burst 仅在限速下有意义
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

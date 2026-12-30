@@ -19,7 +19,7 @@
 | [`gofile.rs`](./gofile.rs.md) | 识别 gofile.io 分享页链接并返回需浏览器取回 |
 | [`itch.rs`](./itch.rs.md) | 解析 itch.io 页面与下载地址，提取签名文件链接 |
 | [`lulustream.rs`](./lulustream.rs.md) | 改写 LuluStream 观看链接并经页面表单取文件地址 |
-| [`mediafire.rs`](./mediafire.rs.md) | ! MediaFire (#952). A file's page (`www.mediafire.com/file/<key>/<name>/file`) holds its ! download button, whose address (`download<N>.mediafire.com/<ticket>/<… |
+| [`mediafire.rs`](./mediafire.rs.md) | 识别 MediaFire 页面并从文件页取回下载地址 |
 | [`mod.rs`](./mod.rs.md) | ! Sites whose links aren't the file's own address (#34): a Google Drive link leads to Drive's ! viewer, not to the file. `download::get` asks these hooks on its… |
 | [`rapidgator.rs`](./rapidgator.rs.md) | 解析 Rapidgator 文件页，提取并刷新其下载直链 |
 | [`samefile.rs`](./samefile.rs.md) | 在页面文本中按形状找出与过期下载地址同文件的候选链接 |
@@ -27,7 +27,7 @@
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

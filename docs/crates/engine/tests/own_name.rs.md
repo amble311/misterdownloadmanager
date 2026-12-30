@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! #1422: a site whose bot check refuses whatever claims to be a browser without connecting like ! one (SourceForge's), and lets programs that say what they are…
+- 验证浏览器 UA 被拒后改用自有 UA 重试并记住站点
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 依赖 labserver 的 refuse_browsers 故障（拒绝含 Mozilla/ 的 UA）
+- 重试须沿用相同的 cookie、Referer 与 range 请求头
+- 站点按会话记住，续传也应继续使用自有 UA
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

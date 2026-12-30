@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! #533: a web page (a firewall's "The requested URL was rejected") where the download expects ! another kind of file is an error, never saved as the file; real…
+- 测试网页内容被当作文件时报错而非保存
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 依赖 Options::expected_type 与 labserver 的 content 构造响应
+- 断言同时检查返回结果与目标目录内实际文件列表
+- retry_delay 设为 50ms 以加快重试路径
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

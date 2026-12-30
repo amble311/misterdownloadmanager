@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Choosing the local file name for a download.
+- 根据服务器响应与 URL 推导下载文件的本地名称
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 返回值必须能安全用作单个路径组件（Windows 与 Unix 均适用）
+- 命名优先级：Content-Disposition 名称 > 地址中的名称 > 嗅探/类型推断 > 兜底名
+- 含 OnceLock/Mutex/Condvar 等全局状态，注意并发初始化与顺序依赖
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

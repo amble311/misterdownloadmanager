@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! A SOCKS proxy for the tests (#1558): SOCKS5 (with or without a user name and password), ! SOCKS4 and SOCKS4a. It records where each connection asked to go, a…
+- 实现测试用 SOCKS5/4/4a 代理并记录转发连接
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 配置 login 时 SOCKS5 需登录，SOCKS4 直接拒绝
+- by_name 区分代理解析与客户端解析，names 命中则不走 DNS
+- SocksRequest 的 ok 表示登录与连接均通过
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

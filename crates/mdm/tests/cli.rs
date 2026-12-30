@@ -307,4 +307,90 @@ fn errors_are_collected_and_can_be_read_and_cleared() {
         String::from_utf8_lossy(&empty.stdout).trim(),
         "No errors recorded."
     );
+    let diag = std::fs::read_to_string(data.path().join("diag.jsonl")).unwrap_or_default();
+    assert!(!diag.contains("download.failed"), "{diag}");
+    assert!(!diag.contains("cli.rejected"), "{diag}");
+    assert!(!diag.contains("command.failed"), "{diag}");
+}
+
+#[test]
+fn errors_are_deduped_redacted_and_carry_breadcrumbs() {
+    let data = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+
+    let missing = run(data.path(), &["status", "9"]);
+    assert!(!missing.status.success());
+    let missing = run(data.path(), &["status", "10"]);
+    assert!(!missing.status.success());
+
+    let listed = run(data.path(), &["errors", "--json"]);
+    let entries: serde_json::Value = serde_json::from_slice(&listed.stdout).unwrap();
+    let entries = entries.as_array().unwrap();
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0]["kind"], "command");
+    assert_eq!(entries[0]["count"], 2);
+    assert_eq!(
+        entries[0]["environment"]["version"],
+        env!("CARGO_PKG_VERSION")
+    );
+    assert!(entries[0]["first_seen"].as_u64().is_some());
+    let breadcrumbs = entries[0]["breadcrumbs"].as_array().unwrap();
+    assert!(
+        breadcrumbs
+            .iter()
+            .any(|event| event["event"] == "command.start"),
+        "{breadcrumbs:?}"
+    );
+
+    // A failed download leaves an error report with context and breadcrumbs, and its URL's
+    // password is redacted in both the report and the diagnostic stream.
+    let failed = run(
+        data.path(),
+        &[
+            "get",
+            "http://ann:secret@127.0.0.1:1/nothing.bin",
+            "-o",
+            out.path().to_str().unwrap(),
+            "--proxy",
+            "none",
+        ],
+    );
+    assert!(!failed.status.success());
+    let listed = run(data.path(), &["errors", "--json"]);
+    let entries: serde_json::Value = serde_json::from_slice(&listed.stdout).unwrap();
+    let entries = entries.as_array().unwrap();
+    let download = entries
+        .iter()
+        .find(|entry| entry["kind"] == "download")
+        .expect("download error report");
+    assert_eq!(download["count"], 1);
+    assert!(download["context"]["downloaded"].as_u64().is_some());
+    assert!(
+        download["breadcrumbs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|event| event["event"] == "download.start"),
+        "{}",
+        download["breadcrumbs"]
+    );
+
+    let diag = std::fs::read_to_string(data.path().join("diag.jsonl")).unwrap();
+    assert!(!diag.contains("secret"), "{diag}");
+    assert!(
+        diag.lines()
+            .all(|line| serde_json::from_str::<serde_json::Value>(line).is_ok()),
+        "{diag}"
+    );
+    assert!(diag.contains("\"download.start\"") || diag.contains("\"command.start\""));
+    assert!(diag.contains("\"download.failed\""));
+    for file in std::fs::read_dir(data.path().join("errors")).unwrap() {
+        let text = std::fs::read_to_string(file.unwrap().path()).unwrap();
+        assert!(!text.contains("secret"), "{text}");
+    }
+
+    let info = run(data.path(), &["info", "--json"]);
+    let value: serde_json::Value = serde_json::from_slice(&info.stdout).unwrap();
+    assert!(value["errors_dir"].as_str().unwrap().ends_with("errors"));
+    assert!(value["diag_log"].as_str().unwrap().ends_with("diag.jsonl"));
 }

@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Options → Proxy / Socks → Network adapter (#35): every connection MDM opens goes out through ! the chosen adapter (a VPN's, usually), or not at all. ! ! A soc…
+- 按选项选择代理/网络适配器并绑定套接字实现 kill switch
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 绑定失败即失败关闭，绝不回退到普通路由
+- Windows 强主机模型下只能绑定单一地址族，需过滤解析结果与 IP 字面量
+- 本机地址（127.0.0.0/8、::1）不绑定，本机代理的下载保持未绑定
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

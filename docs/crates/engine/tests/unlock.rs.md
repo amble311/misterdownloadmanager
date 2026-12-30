@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! End to end: downloads through a service account (#44), with a fake unlocker standing for a ! debrid service. The host's link (`hoster.test`) resolves nowhere:…
+- 端到端测试经服务账号解锁下载的完整流程
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 用假 Unlocker 模拟 debrid 服务，Answer 决定直链/拒绝/故障
+- hoster.test 故意不可解析，下载成功即证明走了解锁器的直链
+- Fake 的应答存于 Mutex<Option<Answer>>，调用次数用 AtomicU32 计数
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

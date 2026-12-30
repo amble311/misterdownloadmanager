@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Where a download's server is, as the download sees it (#140): the address that answered, how ! long its own connections took to open (no extra probe: every co…
+- 记录下载所见服务器地址、连接耗时、代理与 CDN
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- rtt 由连接耗时扣除 dns_spent 后除以往返次数（TCP 1、TLS1.3 2），取最小值
+- 仅在首个应答到达后才对外报告（#933），此前不得暴露半条记录
+- 应答无论经哪条连接都要报告（#954），含续传时无前置请求的情形
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Adaptive streams for the browser tests: an HLS master playlist with two video variants and an ! audio rendition, and a DASH manifest with the same tracks (and…
+- 生成 HLS/DASH 自适应流清单与分片供浏览器测试
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- HLS 分片必须是真实 MPEG-TS，否则 ffmpeg 报无流或无编码参数
+- DASH 分片为确定性假数据，仅供列出/抓取/合并，不可解码
+- SEGMENTS/SEGMENT_SECS 等常量被多处引用，改动影响既有测试
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! A fake WeTransfer for the engine's tests (#2706). Its host names are told apart by the `Host` ! header (the tests resolve them to the lab server, `HOSTS`), an…
+- 搭建假 WeTransfer 站点，模拟短链、页面与签名地址 API
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 靠 Host 头区分 SITE/SHORT/FILES 三个主机，测试需把它们解析到实验室服务器
+- API 需带安全哈希 HASH 才返回签名地址，过期后返回 403
+- 传输 id 编码文件大小与地址有效期，改动需保持解析兼容
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

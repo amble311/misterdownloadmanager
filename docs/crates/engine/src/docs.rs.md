@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Folders reached through a document provider instead of by path (#3243). On Android 11 and ! later a folder picked on a removable drive (an SD card, a USB driv…
+- 经文档提供者读写下载文件，未覆盖路径回退文件系统
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 提供者只在启动时 set 一次（OnceLock），不可重复注入
+- 提供者绝不替换已有文件，冲突须返回 AlreadyExists
+- 所有下载文件操作都要走这里，不能直接调 std::fs
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

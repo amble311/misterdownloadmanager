@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! An answer cut short is never a finished file (#2222). A server that says no length ends its ! answer the same way whether the file ended there or its connecti…
+- 测试被截断的响应不会被当作已完成文件
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- PATIENCE 60s 轮询上限，超时即断言失败；依赖 snapshot 的终态判定
+- 故障场景由 Faults::parse 字符串驱动，需与 labserver 的故障名一致
+- 无长度信息时视为完成并在日志中说明大小无法校验
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

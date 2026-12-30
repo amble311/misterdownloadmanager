@@ -6,12 +6,12 @@
 
 ## 项目概览
 
-- 项目：`mdm-terminal`（v0.6.1）
+- 项目：`mdm-terminal`（v0.7.0）
 - 简介：Mister Download Manager — a terminal-only, command-driven download tool (segmented, resumable downloads with a persistent list)
 - 技术栈：Node.js、Rust
 - 包管理器：npm
 - 测试：cargo test
-- 规模：157 个文件、28 个目录
+- 规模：160 个文件、28 个目录，另有 1 个虚拟环境 / 依赖目录（仅目录级说明）
 
 ## 常用命令
 
@@ -24,10 +24,12 @@
 | 目录 | 文件数 | 职责 | 明细 |
 | --- | --- | --- | --- |
 | `bin/` | 2 | 共 2 个文件（1 个子目录）：按平台定位并启动原生 mdm 可执行文件的 Node 启动脚本 等 | [`docs/bin/INDEX.md`](./docs/bin/INDEX.md) |
-| `crates/` | 136 | 共 136 个文件（3 个子目录）：演示慢磁盘下载场景并统计速度、停顿与连接回收；驱动引擎执行下载并解析代理等网络选项；校验分片规划器分配结果的不变量与顺序模式行为 等 | [`docs/crates/INDEX.md`](./docs/crates/INDEX.md) |
+| `crates/` | 138 | 共 138 个文件（3 个子目录）：演示慢磁盘下载场景并统计速度、停顿与连接回收；用引擎执行下载并解析代理、DNS 等网络选项；校验分片规划器分配结果的不变量与顺序模式行为 等 | [`docs/crates/INDEX.md`](./docs/crates/INDEX.md) |
 | `fuzz/` | 4 | 共 4 个文件（1 个子目录） | [`docs/fuzz/INDEX.md`](./docs/fuzz/INDEX.md) |
 | `scripts/` | 1 | 共 1 个文件：npm postinstall 确保原生 mdm 二进制可用 | [`docs/scripts/INDEX.md`](./docs/scripts/INDEX.md) |
 | `third_party/` | 5 | 共 5 个文件（1 个子目录）：提供崩溃安全的原子文件替换写入引擎；为原子保存引擎编写故障注入与临时目录测试；Vendored from storytold/craft-lib…… | [`docs/third_party/INDEX.md`](./docs/third_party/INDEX.md) |
+
+- 虚拟环境 / 依赖目录（仅目录级说明，不逐文件镜像）：`target/`（构建 / 缓存产物目录（target）：自动生成，不逐文件镜像）；明细见对应目录的 `INDEX.md`。
 
 - 修改某个目录前，先打开上表对应的 `INDEX.md`，再进入具体文件的镜像页；
 - 目录依赖与模块边界以各页面事实为准。
@@ -41,7 +43,7 @@
 
 - 修改后运行上面的测试 / 构建命令；无法验证时说明原因与风险。
 - 本文件与 `docs/` 的说明按「事实」维护：写文件路径、符号名、命令、数据文件，不写「大概 / 应该」或推测。
-- 页面缺失、条目对不上或说明已过期时，重跑 `xzh init` / `/init` 重建。
+- 页面缺失、条目对不上或说明已过期时，重新生成文档骨架并同步更新。
 - 文档改动涉及设计 / 目录 / 命令 / 约定的变化时，**必须在最终回复里额外告知用户**，不要只提交文件改动。
 
 ## 错误与诊断记录（bug 追踪）
@@ -54,7 +56,7 @@
 
 ## 版本管理
 
-- 当前版本：`0.6.1`（`xzh init` 首次初始化默认 `1.0.0`；版本号记录在本节，若项目已有 `package.json` / `pyproject.toml` / `VERSION` 等版本字段，需同步更新为同一版本号）。
+- 当前版本：`0.7.0`（版本号记录在本节；若项目已有 `package.json` / `pyproject.toml` / `VERSION` 等版本字段，需同步更新为同一版本号）。
 - 每次修改代码 / 功能后，根据改动大小**自动递增**版本号并同步本行（以及项目已有的版本字段）：
   - 补丁 `+0.0.1`：bug 修复、文案 / 配置小调整等无行为变化的小改动；
   - 次版本 `+0.1.0`：新增功能、向后兼容的行为变化、较大重构；
@@ -63,7 +65,13 @@
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+## 错误与诊断记录实现（v0.7.0）
+
+- 诊断事件流：`crates/mdm/src/diag.rs` 写入数据目录 `diag.jsonl`（2 MiB 滚动到 `diag.jsonl.1`，内存保留最近 32 条作面包屑），记录 command.start/command.finish、download.start/download.done、download.paused、download.resume、download.restart（回退）、download.checksum-mismatch/size-unchecked（回退）、config.saved、pause.requested、command.failed、download.failed、cli.rejected、panic（crash）等事件；写入前统一脱敏。
+- 错误报告：`crates/mdm/src/errors.rs` 写入数据目录 `errors/`，按签名去重累加 `count`，附带版本/OS/架构/工作目录、context、backtrace 与出错前诊断事件面包屑，脱敏后写入，最多保留 100 份；`mdm errors` 读取/清空（清空同时清理 `diag.jsonl`）。
+- 接入点：`crates/mdm/src/main.rs`（CLI 解析失败、命令执行失败/成功、panic hook、pause、config、remove --delete）与 `crates/mdm/src/download.rs`（下载开始/完成/失败/暂停/恢复）。
+- 明细设计见 `docs/crates/mdm/src/diag.rs.md`、`docs/crates/mdm/src/errors.rs.md`、`docs/crates/mdm/src/main.rs.md`、`docs/crates/mdm/src/download.rs.md`。
+<!-- manual:end -->

@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! WeTransfer links (#2706) against the lab's fake WeTransfer (`mdm_labserver::wetransfer`): its ! host names resolve to the lab server, which answers as WeTrans…
+- 测试 WeTransfer 链接经实验室假服务下载
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 通过 Options.hosts 把 WeTransfer 域名指向 127.0.0.1
+- 校验内容用 content::fill(wetransfer::seed(id), …) 逐字节比对
+- 复用 support/resume.rs 的 on_disk 辅助，故障由 Faults::parse 注入
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

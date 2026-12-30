@@ -5,11 +5,12 @@
 
 ## 职责
 
-- 驱动引擎执行下载并解析代理等网络选项
+- 用引擎执行下载并解析代理、DNS 等网络选项
 
 ## 关键符号
 
-- （未提取到导出 / 定义符号）
+- `drive(ctx, id, dl)`：下载生命周期事件（`download.start` / `download.done` / `download.paused` / `download.failed` / `download.cancel-requested` / `download.checksum-mismatch` / `download.size-unchecked`）与失败报告（含 `downloaded`/`size`/`connections`/`status` 上下文）
+- `resume_one`：记录 `download.resume`，无恢复状态时记录 `download.restart` 回退事件
 
 ## 相关测试
 
@@ -18,12 +19,13 @@
 ## 修改时注意
 
 - 代理密码只从 MDM_PROXY_PASSWORD 读取，命令行不接受密码
-- Ending::Paused 表示用户暂停，调用方应停止本轮剩余 URL
-- Ctx 决定进度输出位置与 JSON 输出模式
+- DEFAULT_PROXY 为 "system"，未指定时跟随系统代理
+- Ending::Paused 需让本次运行停止处理剩余 URL
+- 失败路径必须同时写 `diag` 事件与 `ErrorEntry::download` 报告；URL 先 `set_password(None)` 再记录
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->

@@ -5,7 +5,7 @@
 
 ## 职责
 
-- ! Rapidgator's links against the lab's fake Rapidgator (`mdm_labserver::rapidgator`): its host ! names resolve to the lab server, which answers as Rapidgator do…
+- 测试 Rapidgator 链接下载对接 lab 的假站
 
 ## 关键符号
 
@@ -17,11 +17,13 @@
 
 ## 修改时注意
 
-- （待补充：不变量、边界条件、容易踩的坑）
+- 通过 Options::hosts 把 Rapidgator 主机指向 127.0.0.1
+- Referer 仅为站点地址，Cookie 为 premium 会话，勿随意改
+- 过期链接返回 404，依赖 lab 的 rapidgator 模块行为
 
 ## 人工补充
 
-> 重新运行 `xzh init` / `/init` 时，本段（`xzh:manual` 标记之间）原样保留，可在此手写设计说明。
+> 本段在重新生成文档骨架时原样保留（标记之间的内容），可在此手写设计说明。
 
-<!-- xzh:manual:start -->
-<!-- xzh:manual:end -->
+<!-- manual:start -->
+<!-- manual:end -->
