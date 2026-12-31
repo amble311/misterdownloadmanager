@@ -17,7 +17,7 @@
 
 ## 修改时注意
 
-- Error collection and diagnostics 节描述数据目录中的 diag.jsonl 与 errors/；命令或行为变化时同步该节
+- Error collection and diagnostics 节描述数据目录中的 diag.jsonl 与 errors/（含旧 errors.log 自动迁移）；Usage/Pause and resume 说明裸 URL 与暂停任务 7 天自动清理；命令或行为变化时同步这些章节
 
 ## 人工补充
 

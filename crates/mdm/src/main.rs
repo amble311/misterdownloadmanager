@@ -215,8 +215,30 @@ struct ConfigArgs {
     default: bool,
 }
 
+/// Whether the text is a download address, so `mdm <URL>` can be read as `mdm get <URL>`.
+fn is_bare_url(text: &str) -> bool {
+    text.contains("://") && url::Url::parse(text).is_ok_and(|url| mdm_engine::supported(&url))
+}
+
+/// Insert the `get` subcommand before a bare URL: `mdm URL ...` -> `mdm get URL ...`.
+fn normalize_args(mut args: Vec<std::ffi::OsString>) -> Vec<std::ffi::OsString> {
+    let mut index = 1;
+    while index < args.len() {
+        let text = args[index].to_string_lossy();
+        if text.starts_with('-') {
+            index += 1;
+            continue;
+        }
+        if is_bare_url(&text) {
+            args.insert(index, std::ffi::OsString::from("get"));
+        }
+        break;
+    }
+    args
+}
+
 fn main() -> ExitCode {
-    let cli = match Cli::try_parse() {
+    let cli = match Cli::try_parse_from(normalize_args(std::env::args_os().collect())) {
         Ok(cli) => cli,
         Err(error) => {
             let code = error.exit_code();
@@ -226,14 +248,13 @@ fn main() -> ExitCode {
                 let _ = std::fs::create_dir_all(&data);
                 let message = error.to_string();
                 let argv: Vec<String> = std::env::args().collect();
-                diag::record_ignored(
-                    &data,
-                    &diag::Event::error("cli.rejected", message.clone())
-                        .with_data(json!({ "argv": argv })),
-                );
                 errors::record_ignored(
                     &data,
-                    &errors::ErrorEntry::cli(message).with_context(json!({ "argv": argv })),
+                    &errors::ErrorEntry::cli(message.clone()).with_context(json!({ "argv": argv })),
+                );
+                diag::record_ignored(
+                    &data,
+                    &diag::Event::error("cli.rejected", message).with_data(json!({ "argv": argv })),
                 );
             }
             let _ = error.print();
@@ -245,6 +266,7 @@ fn main() -> ExitCode {
     let data = store::data_dir().ok();
     if let Some(dir) = &data {
         let _ = std::fs::create_dir_all(dir);
+        errors::migrate_legacy(dir);
         diag::record_ignored(
             dir,
             &diag::Event::operation("command.start", format!("mdm {command}"))
@@ -255,7 +277,9 @@ fn main() -> ExitCode {
     match run(cli) {
         Ok(code) => {
             if let Some(dir) = &data {
-                let outcome = if code == ExitCode::SUCCESS {
+                let outcome = if download::was_paused() {
+                    "paused"
+                } else if code == ExitCode::SUCCESS {
                     "ok"
                 } else {
                     "failed"
@@ -271,11 +295,6 @@ fn main() -> ExitCode {
         Err(error) => {
             let message = format!("{error:#}");
             if let Some(dir) = &data {
-                diag::record_ignored(
-                    dir,
-                    &diag::Event::error("command.failed", message.clone())
-                        .with_data(json!({ "command": command })),
-                );
                 let context = json!({
                     "argv": std::env::args().collect::<Vec<_>>(),
                     "json": json,
@@ -284,6 +303,11 @@ fn main() -> ExitCode {
                 errors::record_ignored(
                     dir,
                     &errors::ErrorEntry::command(command, message.clone()).with_context(context),
+                );
+                diag::record_ignored(
+                    dir,
+                    &diag::Event::error("command.failed", message.clone())
+                        .with_data(json!({ "command": command })),
                 );
             }
             if json {
@@ -296,11 +320,82 @@ fn main() -> ExitCode {
     }
 }
 
+/// A paused download untouched for this long is cleaned up automatically on the next command.
+const PAUSED_RETENTION_SECS: u64 = 7 * 24 * 60 * 60;
+
+fn cleanup_expired_paused(data: &Path) {
+    if let Err(error) = try_cleanup_expired_paused(data) {
+        diag::record_ignored(
+            data,
+            &diag::Event::warning("cleanup.failed", format!("{error:#}")),
+        );
+    }
+}
+
+fn try_cleanup_expired_paused(data: &Path) -> Result<()> {
+    let current = now();
+    let store = Store::read(data)?;
+    let needs_reconcile = store.downloads.iter().any(|record| {
+        record.status == Status::Downloading && !record.pid.is_some_and(store::pid_alive)
+    });
+    let has_expired = store.downloads.iter().any(|record| {
+        let last = record.updated_at.max(record.created_at);
+        record.status == Status::Paused
+            && last > 0
+            && current.saturating_sub(last) >= PAUSED_RETENTION_SECS
+    });
+    if !needs_reconcile && !has_expired {
+        return Ok(());
+    }
+    let mut expired = Vec::new();
+    Store::update(data, |store| {
+        store.reconcile();
+        let mut kept = Vec::with_capacity(store.downloads.len());
+        for record in store.downloads.drain(..) {
+            let last = record.updated_at.max(record.created_at);
+            if record.status == Status::Paused
+                && last > 0
+                && current.saturating_sub(last) >= PAUSED_RETENTION_SECS
+            {
+                expired.push(record);
+            } else {
+                kept.push(record);
+            }
+        }
+        store.downloads = kept;
+        Ok(())
+    })?;
+    for record in &expired {
+        delete_files(data, record);
+        let last = record.updated_at.max(record.created_at);
+        let age_days = current.saturating_sub(last) / 86_400;
+        diag::record_ignored(
+            data,
+            &diag::Event::operation(
+                "cleanup.expired",
+                format!(
+                    "download #{} expired after {age_days} day(s) paused",
+                    record.id
+                ),
+            )
+            .with_data(json!({
+                "id": record.id,
+                "url": record.url,
+                "path": record.file.clone().unwrap_or_else(|| record.output.clone()),
+                "state_file": record.state_file,
+                "age_days": age_days,
+            })),
+        );
+    }
+    Ok(())
+}
+
 fn run(cli: Cli) -> Result<ExitCode> {
     let json = cli.json;
     let data = store::data_dir()?;
     std::fs::create_dir_all(&data)
         .with_context(|| format!("creating the data folder {}", data.display()))?;
+    cleanup_expired_paused(&data);
     match cli.cmd {
         Cmd::Get(args) => cmd_get(&data, args, json),
         Cmd::List(args) => cmd_list(&data, args, json),
@@ -991,4 +1086,51 @@ fn cmd_info(data: &Path, json: bool) -> Result<ExitCode> {
         println!("Recorded:        {}", store.downloads.len());
     }
     Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Vec<std::ffi::OsString> {
+        list.iter().map(std::ffi::OsString::from).collect()
+    }
+
+    #[test]
+    fn bare_urls_get_the_get_subcommand() {
+        let normalized = normalize_args(args(&[
+            "mdm",
+            "--json",
+            "https://example.com/a.bin",
+            "-o",
+            "out",
+        ]));
+        let texts: Vec<String> = normalized
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            texts,
+            vec![
+                "mdm",
+                "--json",
+                "get",
+                "https://example.com/a.bin",
+                "-o",
+                "out"
+            ]
+        );
+        assert_eq!(
+            normalize_args(args(&["mdm", "get", "https://example.com"])),
+            args(&["mdm", "get", "https://example.com"])
+        );
+        assert_eq!(
+            normalize_args(args(&["mdm", "status", "1"])),
+            args(&["mdm", "status", "1"])
+        );
+        assert_eq!(
+            normalize_args(args(&["mdm", "not-a-command"])),
+            args(&["mdm", "not-a-command"])
+        );
+    }
 }

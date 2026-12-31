@@ -6,7 +6,7 @@
 
 ## 项目概览
 
-- 项目：`mdm-terminal`（v0.7.0）
+- 项目：`mdm-terminal`（v0.8.0）
 - 简介：Mister Download Manager — a terminal-only, command-driven download tool (segmented, resumable downloads with a persistent list)
 - 技术栈：Node.js、Rust
 - 包管理器：npm
@@ -56,7 +56,7 @@
 
 ## 版本管理
 
-- 当前版本：`0.7.0`（版本号记录在本节；若项目已有 `package.json` / `pyproject.toml` / `VERSION` 等版本字段，需同步更新为同一版本号）。
+- 当前版本：`0.8.0`（版本号记录在本节；若项目已有 `package.json` / `pyproject.toml` / `VERSION` 等版本字段，需同步更新为同一版本号）。
 - 每次修改代码 / 功能后，根据改动大小**自动递增**版本号并同步本行（以及项目已有的版本字段）：
   - 补丁 `+0.0.1`：bug 修复、文案 / 配置小调整等无行为变化的小改动；
   - 次版本 `+0.1.0`：新增功能、向后兼容的行为变化、较大重构；
@@ -74,4 +74,11 @@
 - 错误报告：`crates/mdm/src/errors.rs` 写入数据目录 `errors/`，按签名去重累加 `count`，附带版本/OS/架构/工作目录、context、backtrace 与出错前诊断事件面包屑，脱敏后写入，最多保留 100 份；`mdm errors` 读取/清空（清空同时清理 `diag.jsonl`）。
 - 接入点：`crates/mdm/src/main.rs`（CLI 解析失败、命令执行失败/成功、panic hook、pause、config、remove --delete）与 `crates/mdm/src/download.rs`（下载开始/完成/失败/暂停/恢复）。
 - 明细设计见 `docs/crates/mdm/src/diag.rs.md`、`docs/crates/mdm/src/errors.rs.md`、`docs/crates/mdm/src/main.rs.md`、`docs/crates/mdm/src/download.rs.md`。
+### v0.8.0 补充
+
+- 裸 URL 自动补 `get`：`main::normalize_args` 在 `Cli::try_parse_from` 前把首个位置参数是受支持 URL 的命令改写为 `mdm get <URL>`（`--json` 等全局选项可在前）。
+- 旧日志迁移：`errors::migrate_legacy` 在 `main` 启动时把 `errors.log.1` / `errors.log` 中的记录按报告格式写入 `errors/` 后删除旧文件（写入失败则保留旧文件）。
+- 面包屑顺序：错误报告先于本次错误诊断事件写入，`breadcrumbs` 只包含出错前的事件（`main`、`download.rs`、`install_panic_hook` 均已调整）。
+- 暂停结果：`download::was_paused()` 标记本次进程是否暂停过下载，`command.finish` 的 `outcome` 为 `paused` 而非 `ok`。
+- 自动清理：`main::cleanup_expired_paused` 在每个命令执行前运行；`status == paused` 且 `updated_at.max(created_at)` 距今超过 7 天（`PAUSED_RETENTION_SECS`）的记录及其 part/dest/state 文件被删除，记录 `cleanup.expired` 事件；清理异常记录 `cleanup.failed` 警告且不影响命令本身。
 <!-- manual:end -->

@@ -11,6 +11,7 @@
 
 - `drive(ctx, id, dl)`：下载生命周期事件（`download.start` / `download.done` / `download.paused` / `download.failed` / `download.cancel-requested` / `download.checksum-mismatch` / `download.size-unchecked`）与失败报告（含 `downloaded`/`size`/`connections`/`status` 上下文）
 - `resume_one`：记录 `download.resume`，无恢复状态时记录 `download.restart` 回退事件
+- `was_paused()`：进程内 `PAUSED` 原子标记，在 Ctrl+C / pause 导致下载暂停时置位，供 `command.finish` 输出 `outcome: paused`
 
 ## 相关测试
 
@@ -21,7 +22,7 @@
 - 代理密码只从 MDM_PROXY_PASSWORD 读取，命令行不接受密码
 - DEFAULT_PROXY 为 "system"，未指定时跟随系统代理
 - Ending::Paused 需让本次运行停止处理剩余 URL
-- 失败路径必须同时写 `diag` 事件与 `ErrorEntry::download` 报告；URL 先 `set_password(None)` 再记录
+- 失败路径先写 `ErrorEntry::download` 报告再写 `download.failed` 诊断事件（保证面包屑只含出错前事件）；URL 先 `set_password(None)` 再记录
 
 ## 人工补充
 

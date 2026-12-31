@@ -19,7 +19,7 @@
 
 - run() 清空代理相关环境变量并设 MDM_DATA_DIR，避免继承宿主配置
 - 断言依赖 downloads.json 的首条记录结构
-- `errors_are_collected_and_can_be_read_and_cleared` 覆盖下载/命令/参数错误收集与清空；`errors_are_deduped_redacted_and_carry_breadcrumbs` 覆盖去重计数、环境/面包屑、URL 密码脱敏与 diag.jsonl 事件流
+- `errors_are_collected_and_can_be_read_and_cleared` 覆盖下载/命令/参数错误收集与清空；`errors_are_deduped_redacted_and_carry_breadcrumbs` 覆盖去重计数、环境/面包屑、URL 密码脱敏与 diag.jsonl 事件流；`bare_url_without_get_is_downloaded`、`legacy_error_log_is_migrated`、`expired_paused_downloads_are_cleaned_up` 覆盖裸 URL、旧日志迁移与 7 天暂停自动清理；暂停测试断言 `outcome: paused`
 - 需 multi_thread 运行时与至少两个 worker 才能跑通
 
 ## 人工补充

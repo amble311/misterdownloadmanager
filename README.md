@@ -49,6 +49,9 @@ mdm errors            Show collected errors (alias: log)
 mdm info              Show the data folder, the list file, the proxy and the version
 ```
 
+A bare address works without `get`: `mdm https://example.com/file.bin` is the same as
+`mdm get https://example.com/file.bin` (global options such as `--json` may come first).
+
 ### Examples
 
 ```sh
@@ -81,6 +84,9 @@ mdm --json status 1
 - `mdm resume <ID>` continues from the engine's resume state in the same folder; if the process
   crashed before any state was written, it starts again from the recorded URL and options.
 - `mdm resume all` continues every paused or failed download.
+- A paused download that hasn't been resumed for 7 days is cleaned up automatically: on the
+  next `mdm` command its partial file, resume state and list entry are removed (a
+  `cleanup.expired` diagnostic event records what went; failures leave a `cleanup.failed` warning).
 
 ### Proxy
 
@@ -119,7 +125,8 @@ Two kinds of records live in the data folder:
   (oldest dropped). URLs' passwords and values of `Authorization`, `Cookie`, `password`, `token`
   and `secret` are redacted before writing.
 
-Collected errors never change a command's output or exit code.
+Entries from the legacy `errors.log` / `errors.log.1` files are moved into `errors/` automatically
+on the next command. Collected errors never change a command's output or exit code.
 
 ```sh
 mdm errors              # the 20 most recent error reports, human-readable

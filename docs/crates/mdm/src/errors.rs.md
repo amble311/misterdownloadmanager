@@ -17,13 +17,14 @@
 - `ErrorEntry::command/cli/download/panic/with_context`
 - `dir(data)`：错误报告目录；`record` / `record_ignored`（写报告，后者吞掉 I/O 错误）
 - `read(data)` / `clear(data)`：读取全部报告（按文件名序号升序）；清空报告并清理旧版 `errors.log*`
+- `migrate_legacy(data)`：把旧版 `errors.log.1` / `errors.log` 的记录转为报告后删除旧文件，写报告失败时保留旧文件
 - `signature_of`：错误签名；`fnv1a_hex`：签名到文件名的哈希
-- `install_panic_hook(data)`：记录 `crash` 诊断事件与 panic 报告后调用原 hook
+- `install_panic_hook(data)`：先写 panic 报告（面包屑不含本次崩溃事件）再记录 `crash` 诊断事件，最后调用原 hook
 
 ## 相关测试
 
-- `crates/mdm/src/errors.rs` 内联测试：`records_reads_and_clears`、`dedupes_by_signature_and_counts`、`redacts_before_writing`、`caps_the_number_of_reports`、`reports_carry_breadcrumbs`、`panic_hook_records_a_panic`
-- `crates/mdm/tests/cli.rs`：`errors_are_collected_and_can_be_read_and_cleared`、`errors_are_deduped_redacted_and_carry_breadcrumbs`
+- `crates/mdm/src/errors.rs` 内联测试：`records_reads_and_clears`、`dedupes_by_signature_and_counts`、`redacts_before_writing`、`caps_the_number_of_reports`、`reports_carry_breadcrumbs`、`migrates_the_legacy_log`、`panic_hook_records_a_panic`
+- `crates/mdm/tests/cli.rs`：`errors_are_collected_and_can_be_read_and_cleared`、`errors_are_deduped_redacted_and_carry_breadcrumbs`、`legacy_error_log_is_migrated`
 
 ## 修改时注意
 

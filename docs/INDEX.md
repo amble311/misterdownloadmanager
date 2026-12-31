@@ -6,7 +6,7 @@
 
 ## 项目概览
 
-- 项目：`mdm-terminal`（v0.7.0）
+- 项目：`mdm-terminal`（v0.8.0）
 - 简介：Mister Download Manager — a terminal-only, command-driven download tool (segmented, resumable downloads with a persistent list)
 - 技术栈：Node.js、Rust
 - 包管理器：npm

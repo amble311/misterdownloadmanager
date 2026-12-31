@@ -2,6 +2,7 @@
 
 use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
@@ -25,6 +26,14 @@ pub struct Ctx<'a> {
 /// system's proxy settings (`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY` on Linux and macOS,
 /// Windows' own proxy settings on Windows).
 pub const DEFAULT_PROXY: &str = "system";
+
+/// Whether this process paused a download (Ctrl+C or `mdm pause`).
+static PAUSED: AtomicBool = AtomicBool::new(false);
+
+/// Whether this process paused a download.
+pub fn was_paused() -> bool {
+    PAUSED.load(Ordering::Relaxed)
+}
 
 /// How a download ended, as the caller sequences URLs by.
 pub enum Ending {
@@ -508,6 +517,7 @@ pub async fn drive(ctx: &Ctx<'_>, id: u64, dl: Download) -> Result<Ending> {
                 }
                 Ok(())
             })?;
+            PAUSED.store(true, Ordering::Relaxed);
             crate::diag::record_ignored(
                 ctx.dir,
                 &crate::diag::Event::abort("download.paused", format!("download #{id} paused"))
@@ -546,6 +556,21 @@ pub async fn drive(ctx: &Ctx<'_>, id: u64, dl: Download) -> Result<Ending> {
             let mut url = end.url.clone();
             let _ = url.set_password(None);
             let path = end_file.as_ref().map(|f| f.to_string_lossy().into_owned());
+            crate::errors::record_ignored(
+                ctx.dir,
+                &crate::errors::ErrorEntry::download(
+                    id,
+                    Some(url.to_string()),
+                    path.clone(),
+                    message.clone(),
+                )
+                .with_context(json!({
+                    "downloaded": downloaded,
+                    "size": size,
+                    "connections": end.connections.len(),
+                    "status": "failed",
+                })),
+            );
             crate::diag::record_ignored(
                 ctx.dir,
                 &crate::diag::Event::error("download.failed", message.clone()).with_data(json!({
@@ -554,21 +579,6 @@ pub async fn drive(ctx: &Ctx<'_>, id: u64, dl: Download) -> Result<Ending> {
                     "path": path,
                     "downloaded": downloaded,
                     "size": size,
-                    "status": "failed",
-                })),
-            );
-            crate::errors::record_ignored(
-                ctx.dir,
-                &crate::errors::ErrorEntry::download(
-                    id,
-                    Some(url.to_string()),
-                    path,
-                    message.clone(),
-                )
-                .with_context(json!({
-                    "downloaded": downloaded,
-                    "size": size,
-                    "connections": end.connections.len(),
                     "status": "failed",
                 })),
             );

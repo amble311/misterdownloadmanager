@@ -17,7 +17,7 @@
 
 ## 修改时注意
 
-- 版本字段当前为 0.7.0，需与 Cargo.toml 的 workspace.package.version、AGENTS.md 与 CHANGELOG.md 同步
+- 版本字段当前为 0.8.0，需与 Cargo.toml 的 workspace.package.version、AGENTS.md 与 CHANGELOG.md 同步
 
 ## 人工补充
 

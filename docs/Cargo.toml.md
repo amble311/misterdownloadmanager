@@ -5,7 +5,7 @@
 
 ## 职责
 
-- Rust workspace 配置：三个成员 crate（mdm/engine/labserver）、统一依赖版本与 workspace.package.version（当前 0.7.0）
+- Rust workspace 配置：三个成员 crate（mdm/engine/labserver）、统一依赖版本与 workspace.package.version（当前 0.8.0）
 
 ## 关键符号
 

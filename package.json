@@ -1,6 +1,6 @@
 {
   "name": "mdm-terminal",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Mister Download Manager — a terminal-only, command-driven download tool (segmented, resumable downloads with a persistent list)",
   "license": "GPL-3.0-or-later",
   "author": "Ahmed Nefzaoui",

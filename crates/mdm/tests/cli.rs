@@ -169,6 +169,13 @@ async fn pause_and_resume_from_another_process() {
         "child failed: {}",
         std::fs::read_to_string(&log).unwrap_or_default()
     );
+    let diag = std::fs::read_to_string(data.path().join("diag.jsonl")).unwrap_or_default();
+    assert!(
+        diag.lines()
+            .any(|line| line.contains("\"event\":\"command.finish\"")
+                && line.contains("\"outcome\":\"paused\"")),
+        "{diag}"
+    );
     let record = first_record(data.path()).expect("record saved");
     assert_eq!(record["status"], "paused");
     let state = record["state_file"].as_str().expect("resume state kept");
@@ -341,6 +348,12 @@ fn errors_are_deduped_redacted_and_carry_breadcrumbs() {
             .any(|event| event["event"] == "command.start"),
         "{breadcrumbs:?}"
     );
+    assert!(
+        breadcrumbs
+            .iter()
+            .all(|event| event["event"] != "command.failed"),
+        "{breadcrumbs:?}"
+    );
 
     // A failed download leaves an error report with context and breadcrumbs, and its URL's
     // password is redacted in both the report and the diagnostic stream.
@@ -393,4 +406,122 @@ fn errors_are_deduped_redacted_and_carry_breadcrumbs() {
     let value: serde_json::Value = serde_json::from_slice(&info.stdout).unwrap();
     assert!(value["errors_dir"].as_str().unwrap().ends_with("errors"));
     assert!(value["diag_log"].as_str().unwrap().ends_with("diag.jsonl"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn bare_url_without_get_is_downloaded() {
+    let server = server("").await;
+    let data = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let url = server.url("/gen/64K/direct.bin?seed=11");
+    let output = run(
+        data.path(),
+        &["--json", &url, "-o", out.path().to_str().unwrap()],
+    );
+    assert!(
+        output.status.success(),
+        "status: {}\nstdout: {}\nstderr: {}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("\"event\":\"done\""),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let record = first_record(data.path()).expect("record saved");
+    assert_eq!(record["status"], "done");
+    assert!(out.path().join("direct.bin").is_file());
+}
+
+#[test]
+fn legacy_error_log_is_migrated() {
+    let data = tempfile::tempdir().unwrap();
+    let legacy = data.path().join("errors.log");
+    std::fs::write(
+        &legacy,
+        "{\"time\":100,\"kind\":\"download\",\"message\":\"timed out\",\"id\":2}\n",
+    )
+    .unwrap();
+    let listed = run(data.path(), &["errors", "--json"]);
+    assert!(listed.status.success());
+    let entries: serde_json::Value = serde_json::from_slice(&listed.stdout).unwrap();
+    let entries = entries.as_array().unwrap();
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0]["kind"], "download");
+    assert_eq!(entries[0]["id"], 2);
+    assert!(!legacy.exists(), "the legacy log should be removed");
+}
+
+#[test]
+fn expired_paused_downloads_are_cleaned_up() {
+    let data = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+
+    // An old paused download (8 days) and a fresh one.
+    let old_file = out.path().join("old.bin");
+    let old_part = out.path().join("old.bin.mdm.part");
+    let old_state = out.path().join("old.bin.mdm.json");
+    for path in [&old_file, &old_part, &old_state] {
+        std::fs::write(path, b"data").unwrap();
+    }
+    let fresh_file = out.path().join("fresh.bin");
+    std::fs::write(&fresh_file, b"data").unwrap();
+
+    let store = serde_json::json!({
+        "version": 1,
+        "next_id": 3,
+        "downloads": [
+            {
+                "id": 1,
+                "url": "http://example.com/old.bin",
+                "output": old_file.to_string_lossy(),
+                "file": old_file.to_string_lossy(),
+                "state_file": old_state.to_string_lossy(),
+                "status": "paused",
+                "downloaded": 4,
+                "size": 100,
+                "created_at": now - 8 * 86_400,
+                "updated_at": now - 8 * 86_400
+            },
+            {
+                "id": 2,
+                "url": "http://example.com/fresh.bin",
+                "output": fresh_file.to_string_lossy(),
+                "file": fresh_file.to_string_lossy(),
+                "status": "paused",
+                "downloaded": 4,
+                "size": 100,
+                "created_at": now - 3_600,
+                "updated_at": now - 3_600
+            }
+        ]
+    });
+    std::fs::write(
+        data.path().join("downloads.json"),
+        serde_json::to_vec_pretty(&store).unwrap(),
+    )
+    .unwrap();
+
+    let listed = run(data.path(), &["list", "--json"]);
+    assert!(
+        listed.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&listed.stderr)
+    );
+    let entries: serde_json::Value = serde_json::from_slice(&listed.stdout).unwrap();
+    let entries = entries.as_array().unwrap();
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0]["id"], 2);
+    assert!(!old_file.exists());
+    assert!(!old_part.exists());
+    assert!(!old_state.exists());
+    assert!(fresh_file.exists());
+    let diag = std::fs::read_to_string(data.path().join("diag.jsonl")).unwrap();
+    assert!(diag.contains("cleanup.expired"), "{diag}");
 }

@@ -389,6 +389,31 @@ fn fnv1a_hex(text: &str) -> String {
     format!("{hash:016x}")
 }
 
+/// Move entries from the legacy `errors.log` / `errors.log.1` files into reports, then remove
+/// the legacy files. Malformed legacy lines are skipped. A legacy file is kept when writing a
+/// report fails so nothing is lost.
+pub fn migrate_legacy(data: &Path) {
+    for file in [data.join("errors.log.1"), data.join("errors.log")] {
+        let Ok(text) = std::fs::read_to_string(&file) else {
+            continue;
+        };
+        let mut migrated = true;
+        for line in text.lines() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            if let Ok(entry) = serde_json::from_str::<ErrorEntry>(line)
+                && record(data, &entry).is_err()
+            {
+                migrated = false;
+            }
+        }
+        if migrated {
+            let _ = std::fs::remove_file(&file);
+        }
+    }
+}
+
 /// Record panics in `data` (when known) before printing the usual panic message.
 pub fn install_panic_hook(data: Option<PathBuf>) {
     let previous = std::panic::take_hook();
@@ -402,17 +427,17 @@ pub fn install_panic_hook(data: Option<PathBuf>) {
             .filter(|v| v != "0")
             .map(|_| std::backtrace::Backtrace::force_capture().to_string());
         if let Some(data) = &data {
-            diag::record_ignored(
-                data,
-                &diag::Event::crash("panic", message.clone()).with_data(json!({
-                    "location": location.clone(),
-                    "pid": std::process::id(),
-                })),
-            );
             record_ignored(
                 data,
-                &ErrorEntry::panic(message, location, backtrace)
+                &ErrorEntry::panic(message.clone(), location.clone(), backtrace)
                     .with_context(json!({ "pid": std::process::id() })),
+            );
+            diag::record_ignored(
+                data,
+                &diag::Event::crash("panic", message).with_data(json!({
+                    "location": location,
+                    "pid": std::process::id(),
+                })),
             );
         }
         previous(info);
@@ -560,6 +585,26 @@ mod tests {
                 .iter()
                 .any(|event| event.event == "download.start")
         );
+    }
+
+    #[test]
+    fn migrates_the_legacy_log() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path();
+        let legacy = dir.join("errors.log");
+        std::fs::write(
+            &legacy,
+            "{\"time\":100,\"kind\":\"download\",\"message\":\"timed out\",\"id\":2}\nnot json\n",
+        )
+        .unwrap();
+        migrate_legacy(dir);
+        assert!(!legacy.exists());
+        let entries = read(dir);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].kind, "download");
+        assert_eq!(entries[0].id, Some(2));
+        assert_eq!(entries[0].message, "timed out");
+        assert!(!entries[0].signature.is_empty());
     }
 
     #[test]
